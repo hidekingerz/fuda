@@ -26,6 +26,14 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section("アクション") {
+                ForEach(QuickAction.allCases) { action in
+                    KeyboardShortcuts.Recorder("\(action.label):", name: action.shortcutName)
+                }
+                Text("ショートカットを割り当てると、どのアプリを使っていても実行できます。ゴミ箱を空にするときは確認しません。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Enter の動作") {
                 Picker("⏎ で", selection: $enterAction) {
                     ForEach(ConfirmAction.allCases) { action in
