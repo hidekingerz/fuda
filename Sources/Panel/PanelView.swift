@@ -434,8 +434,9 @@ private struct ActionRow: View {
                 Text(action.label)
                     .lineLimit(1)
                     .font(.system(size: 13 * scale))
+                // 「確認なしで」などの注意が切れて読めないと意味がないので、2 行まで折り返す
                 Text(action.detail)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .font(.system(size: 11 * scale))
                     .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
             }
@@ -448,12 +449,13 @@ private struct ActionRow: View {
             } else {
                 Text("未割り当て")
                     .font(.system(size: 11 * scale))
-                    .foregroundStyle(isSelected ? .white.opacity(0.6) : Color.secondary.opacity(0.6))
+                    .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
                     .help("設定の「ショートカット」で割り当てられます")
             }
         }
         .foregroundStyle(isSelected ? .white : .primary)
         .rowBackground(isSelected: isSelected)
+        .help(action.detail)
     }
 }
 

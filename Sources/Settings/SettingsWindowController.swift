@@ -24,12 +24,16 @@ final class SettingsWindowController {
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
+        // 別のデスクトップや、全画面表示のアプリを見ているときでも、今の画面に出てくるようにする
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.center()
         return window
     }()
 
     func show() {
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // URL から開いたときなど、アプリが前面に出してもらえない場合でもウィンドウは前に出す
+        window.orderFrontRegardless()
     }
 }
