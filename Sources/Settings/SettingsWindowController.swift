@@ -11,7 +11,7 @@ final class SettingsWindowController {
         // フェードさせると、新しいタブの中身が古い高さのまま見えてからずれるので、切り替えは一度に行う
         tabs.transitionOptions = []
         for tab in SettingsTab.allCases {
-            let hosting = NSHostingController(rootView: tab.content)
+            let hosting = NSHostingController(rootView: AnyView(tab.content))
             hosting.sizingOptions = .preferredContentSize
             // タブを切り替えると、ウィンドウのタイトルがタブの名前になる（macOS 標準の設定画面と同じ）
             hosting.title = tab.label
@@ -53,7 +53,7 @@ final class SettingsTabViewController: NSTabViewController {
 
     /// 上端の位置を変えずに、中身の高さの差だけウィンドウの高さを変えた枠。
     /// AppKit の座標は下が原点なので、上端を保つには高さの差だけ下端を動かす。
-    static func frame(resizing frame: NSRect, contentHeightDelta delta: CGFloat) -> NSRect {
+    nonisolated static func frame(resizing frame: NSRect, contentHeightDelta delta: CGFloat) -> NSRect {
         NSRect(x: frame.minX, y: frame.minY - delta, width: frame.width, height: frame.height + delta)
     }
 }

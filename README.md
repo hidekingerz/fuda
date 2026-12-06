@@ -15,8 +15,8 @@ macOS 用のクリップボード履歴＋スニペット管理アプリ。
 
 ## 必要なもの
 
-- macOS 14 以降
-- Xcode 16 以降
+- macOS 26 以降
+- Xcode 26 以降
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)（`brew install xcodegen`）
 
 ## ビルドと実行
@@ -88,7 +88,7 @@ open "fuda://panel?mode=snippets&q=sig"
 
 ## アイコン
 
-アプリアイコンは Icon Composer 形式の `Sources/AppIcon.icon`（macOS 26 ではガラス表現、macOS 14/15 向けの icns は自動生成）、
+アプリアイコンは Icon Composer 形式の `Sources/AppIcon.icon`（ガラス表現）、
 メニューバーのアイコンは `Sources/Assets.xcassets/MenuBarIcon.imageset` です。絵柄は `scripts/render-icon.swift` で描いています。
 形や線を変えたいときはスクリプトを直して次を実行し、出力を差し替えてください。
 
