@@ -33,8 +33,8 @@ struct PanelView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            if viewModel.otherTabMatchCount > 0 {
-                otherTabHint
+            if let match = viewModel.otherTabMatch {
+                otherTabHint(match)
             }
             if let message = viewModel.errorMessage {
                 Text(message)
@@ -97,14 +97,16 @@ struct PanelView: View {
         .padding(.vertical, 10)
     }
 
-    /// 今のモードで見つからなくても、もう一方にあることを知らせる。
-    private var otherTabHint: some View {
+    /// 今のモードで見つからなくても、ほかのモードにあることを知らせる。
+    private func otherTabHint(_ match: (tab: PanelTab, count: Int)) -> some View {
         Button {
-            viewModel.toggleTab()
+            viewModel.tab = match.tab
         } label: {
             HStack(spacing: 6) {
-                Text("\(viewModel.tab.other.label)\(viewModel.results.isEmpty ? "に" : "にも") \(viewModel.otherTabMatchCount) 件あります")
-                KeyHint(key: "⇥", label: "切り替え")
+                Text("\(match.tab.label)\(viewModel.itemCount == 0 ? "に" : "にも") \(match.count) 件あります")
+                if match.tab == viewModel.tab.next {
+                    KeyHint(key: "⇥", label: "切り替え")
+                }
                 Spacer()
             }
             .font(.system(size: 11 * scale))
@@ -156,6 +158,8 @@ struct PanelView: View {
                     usageCount: viewModel.selectedEntry.map(viewModel.usageCount(for:)) ?? 0
                 )
             }
+        case .actions:
+            EmptyView()
         }
     }
 
@@ -179,6 +183,7 @@ struct PanelView: View {
         switch viewModel.tab {
         case .history: return "コピーした内容がここに並びます"
         case .snippets: return "⌘N でスニペットを追加します"
+        case .actions: return ""
         }
     }
 
@@ -241,7 +246,7 @@ struct PanelView: View {
                 KeyHint(key: "⌘N", label: "追加")
                 KeyHint(key: "⌘E", label: "編集")
             }
-            KeyHint(key: "⇥", label: viewModel.tab.other.label)
+            KeyHint(key: "⇥", label: viewModel.tab.next.label)
             KeyHint(key: "esc", label: "閉じる")
             Spacer()
             if viewModel.sortOrder != viewModel.tab.defaultSort {

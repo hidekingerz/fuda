@@ -7,6 +7,7 @@ final class QuickActionTests: XCTestCase {
             XCTAssertFalse(action.label.isEmpty)
         }
         XCTAssertEqual(QuickAction.emptyTrash.label, "ゴミ箱を空にする")
+        XCTAssertEqual(QuickAction.emptyTrash.symbolName, "trash")
     }
 
     func testShortcutNamesAreUniqueAndPrefixed() {

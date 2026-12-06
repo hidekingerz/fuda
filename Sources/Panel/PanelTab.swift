@@ -1,9 +1,11 @@
 import Foundation
 
-/// パネルのモード。履歴とスニペットを別々の一覧で扱う。
+/// パネルのモード。履歴・スニペット・アクションを別々の一覧で扱う。
+/// allCases の順が ⇥ で回る順になる。
 enum PanelTab: String, CaseIterable, Identifiable {
     case history
     case snippets
+    case actions
 
     /// 最後に開いていたモードを覚えておくキー。
     static let defaultsKey = "panelTab"
@@ -14,15 +16,22 @@ enum PanelTab: String, CaseIterable, Identifiable {
         switch self {
         case .history: "履歴"
         case .snippets: "スニペット"
+        case .actions: "アクション"
         }
     }
 
     /// ⇥ で切り替える先。
-    var other: PanelTab {
-        switch self {
-        case .history: .snippets
-        case .snippets: .history
-        }
+    var next: PanelTab {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self)!
+        return all[(index + 1) % all.count]
+    }
+
+    /// ⇧⇥ で切り替える先。
+    var previous: PanelTab {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self)!
+        return all[(index + all.count - 1) % all.count]
     }
 
     /// 並び順はモードごとに別々に覚える。
@@ -30,6 +39,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         switch self {
         case .history: PanelSortOrder.defaultsKey
         case .snippets: "snippetSortOrder"
+        case .actions: "actionSortOrder"
         }
     }
 
@@ -38,6 +48,8 @@ enum PanelTab: String, CaseIterable, Identifiable {
         switch self {
         case .history: [.newest, .mostUsed, .recentlyPasted]
         case .snippets: [.mostUsed, .title, .newest]
+        // アクションは宣言順で固定し、並び替えは出さない
+        case .actions: []
         }
     }
 
@@ -45,6 +57,8 @@ enum PanelTab: String, CaseIterable, Identifiable {
         switch self {
         case .history: .newest
         case .snippets: .mostUsed
+        // 使われないが、型の都合で値が要る
+        case .actions: .title
         }
     }
 

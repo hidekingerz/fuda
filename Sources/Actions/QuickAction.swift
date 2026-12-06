@@ -15,6 +15,13 @@ enum QuickAction: String, CaseIterable, Identifiable {
         }
     }
 
+    /// パネルの一覧に出す SF Symbols の名前。
+    var symbolName: String {
+        switch self {
+        case .emptyTrash: "trash"
+        }
+    }
+
     /// 誤操作を避けるため、どのアクションにも既定のショートカットは割り当てない。
     var shortcutName: KeyboardShortcuts.Name {
         KeyboardShortcuts.Name("quickAction.\(rawValue)")

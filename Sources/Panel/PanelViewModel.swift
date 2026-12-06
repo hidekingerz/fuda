@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import SwiftData
 
-/// パネルの状態。モード（履歴／スニペット）・検索・選択・スニペットフォームを管理する。
+/// パネルの状態。モード（履歴／スニペット／アクション）・検索・選択・スニペットフォームを管理する。
 @MainActor
 final class PanelViewModel: ObservableObject {
     enum Mode: Equatable {
@@ -23,8 +23,10 @@ final class PanelViewModel: ObservableObject {
         }
     }
     @Published private(set) var results: [PanelEntry] = []
-    /// 検索中に、もう一方のモードで一致する件数。
-    @Published private(set) var otherTabMatchCount = 0
+    /// アクションモードの一覧。アクションは SwiftData のデータではないので results とは別に持つ。
+    @Published private(set) var actionResults: [QuickAction] = []
+    /// 検索中に、ほかのモードで一致するもの。⇥ で次に来るモードを優先する。
+    @Published private(set) var otherTabMatch: (tab: PanelTab, count: Int)?
     /// 検索文字列とキーワードが完全一致している項目の ID。
     @Published private(set) var keywordMatches: Set<PanelEntry.ID> = []
     @Published var selectedIndex: Int = 0
@@ -37,6 +39,8 @@ final class PanelViewModel: ObservableObject {
 
     /// 項目を確定したときに呼ばれる。action は貼り付けかコピーのみか。
     var onConfirm: ((PanelEntry, ConfirmAction) -> Void)?
+    /// アクションモードで確定したときに呼ばれる。
+    var onRunAction: ((QuickAction) -> Void)?
     /// Esc で閉じるときに呼ばれる。
     var onDismiss: (() -> Void)?
 
@@ -59,11 +63,18 @@ final class PanelViewModel: ObservableObject {
 
     /// 今のモードの並び順。
     var sortOrder: PanelSortOrder {
-        get { tab == .history ? historySort : snippetSort }
+        get {
+            switch tab {
+            case .history: historySort
+            case .snippets: snippetSort
+            case .actions: tab.defaultSort
+            }
+        }
         set {
             switch tab {
             case .history: historySort = newValue
             case .snippets: snippetSort = newValue
+            case .actions: return
             }
             defaults.set(newValue.rawValue, forKey: tab.sortDefaultsKey)
             applyFilter(resetSelection: true)
@@ -72,6 +83,15 @@ final class PanelViewModel: ObservableObject {
 
     var selectedEntry: PanelEntry? {
         results.indices.contains(selectedIndex) ? results[selectedIndex] : nil
+    }
+
+    var selectedAction: QuickAction? {
+        actionResults.indices.contains(selectedIndex) ? actionResults[selectedIndex] : nil
+    }
+
+    /// 今のモードの件数。
+    var itemCount: Int {
+        tab == .actions ? actionResults.count : results.count
     }
 
     // MARK: - 読み込み・検索
@@ -103,18 +123,44 @@ final class PanelViewModel: ObservableObject {
     }
 
     private func entries(for tab: PanelTab) -> [PanelEntry] {
-        tab == .history ? historyEntries : snippetEntries
+        switch tab {
+        case .history: historyEntries
+        case .snippets: snippetEntries
+        case .actions: []
+        }
+    }
+
+    private func filteredActions() -> [QuickAction] {
+        PanelSearch.filter(QuickAction.allCases, query: query, text: \.label)
+    }
+
+    private func matchCount(in tab: PanelTab) -> Int {
+        switch tab {
+        case .actions: filteredActions().count
+        default: PanelSearch.filter(entries(for: tab), query: query, text: \.searchableText).count
+        }
     }
 
     private func applyFilter(resetSelection: Bool) {
-        let sorted = sortOrder.sort(entries(for: tab), stats: { usage[$0.id] ?? UsageStats() }, title: \.title)
-        results = PanelSearch.rank(sorted, query: query, text: \.searchableText, keyword: \.keyword)
+        if tab == .actions {
+            results = []
+            actionResults = filteredActions()
+        } else {
+            let sorted = sortOrder.sort(entries(for: tab), stats: { usage[$0.id] ?? UsageStats() }, title: \.title)
+            results = PanelSearch.rank(sorted, query: query, text: \.searchableText, keyword: \.keyword)
+            actionResults = []
+        }
         keywordMatches = Set(results.filter { PanelSearch.matchesKeyword($0.keyword, query: query) }.map(\.id))
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        otherTabMatchCount = trimmed.isEmpty
-            ? 0
-            : PanelSearch.filter(entries(for: tab.other), query: query, text: \.searchableText).count
-        if resetSelection || !results.indices.contains(selectedIndex) {
+        if trimmed.isEmpty {
+            otherTabMatch = nil
+        } else {
+            otherTabMatch = [tab.next, tab.next.next]
+                .lazy
+                .map { (tab: $0, count: self.matchCount(in: $0)) }
+                .first { $0.count > 0 }
+        }
+        if resetSelection || !(0..<itemCount).contains(selectedIndex) {
             selectedIndex = 0
         }
     }
@@ -122,16 +168,25 @@ final class PanelViewModel: ObservableObject {
     // MARK: - キー操作
 
     func toggleTab() {
-        tab = tab.other
+        tab = tab.next
+    }
+
+    func previousTab() {
+        tab = tab.previous
     }
 
     func moveSelection(by delta: Int) {
-        guard !results.isEmpty else { return }
-        selectedIndex = min(max(selectedIndex + delta, 0), results.count - 1)
+        guard itemCount > 0 else { return }
+        selectedIndex = min(max(selectedIndex + delta, 0), itemCount - 1)
     }
 
     /// 選択中の項目を確定する。action を省略すると設定された Enter の動作。
+    /// アクションモードでは action に関係なく、選択中のアクションを実行する。
     func confirmSelection(action: ConfirmAction? = nil) {
+        if tab == .actions {
+            if let quickAction = selectedAction { onRunAction?(quickAction) }
+            return
+        }
         guard let entry = selectedEntry else { return }
         confirm(entry, action: action ?? ConfirmAction.current)
     }
