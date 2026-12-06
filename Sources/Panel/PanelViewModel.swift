@@ -12,13 +12,17 @@ final class PanelViewModel: ObservableObject {
     }
 
     @Published var query: String = "" {
-        didSet { applyFilter(resetSelection: true) }
+        didSet {
+            errorMessage = nil
+            applyFilter(resetSelection: true)
+        }
     }
     /// 今表示しているモード。最後に開いていた履歴かスニペットを覚える。
     /// アクションモードは覚えない。⌘⇧V → ⏎ のつもりで取り消せないアクションを実行しないため。
     @Published var tab: PanelTab {
         didSet {
             guard tab != oldValue else { return }
+            errorMessage = nil
             if tab != .actions {
                 defaults.set(tab.rawValue, forKey: PanelTab.defaultsKey)
             }
@@ -34,6 +38,7 @@ final class PanelViewModel: ObservableObject {
     @Published private(set) var keywordMatches: Set<PanelEntry.ID> = []
     @Published var selectedIndex: Int = 0
     @Published var mode: Mode = .list
+    /// パネルに 1 行で出すエラー。起こした操作の文脈でだけ出し、選択・タブ・検索文字・フォームの開閉で消す。
     @Published var errorMessage: String?
     @Published private(set) var historySort: PanelSortOrder
     @Published private(set) var snippetSort: PanelSortOrder
@@ -179,6 +184,7 @@ final class PanelViewModel: ObservableObject {
     }
 
     func moveSelection(by delta: Int) {
+        errorMessage = nil
         guard itemCount > 0 else { return }
         selectedIndex = min(max(selectedIndex + delta, 0), itemCount - 1)
     }
@@ -250,26 +256,34 @@ final class PanelViewModel: ObservableObject {
     /// 新しいスニペットのフォームを開く。スニペットモードへ切り替える。
     func beginNewSnippet() {
         tab = .snippets
-        mode = .form(editing: nil, prefill: nil)
+        openForm(.form(editing: nil, prefill: nil))
     }
 
     /// テキストの履歴を初期内容にしてスニペットのフォームを開く。
     func beginSnippet(from entry: PanelEntry) {
         guard let item = entry.historyItem, item.type == .text else { return }
         tab = .snippets
-        mode = .form(editing: nil, prefill: item.content)
+        openForm(.form(editing: nil, prefill: item.content))
     }
 
     func beginEditSelectedSnippet() {
         guard tab == .snippets, case .snippet(let snippet)? = selectedEntry else { return }
-        mode = .form(editing: snippet, prefill: nil)
+        openForm(.form(editing: snippet, prefill: nil))
     }
 
     func beginEdit(_ snippet: Snippet) {
-        mode = .form(editing: snippet, prefill: nil)
+        openForm(.form(editing: snippet, prefill: nil))
     }
 
+    /// 一覧で出ていたエラーをフォームへ持ち込まない。
+    private func openForm(_ form: Mode) {
+        errorMessage = nil
+        mode = form
+    }
+
+    /// フォームのエラーを一覧へ持ち帰らない。
     func cancelForm() {
+        errorMessage = nil
         mode = .list
     }
 
