@@ -1,4 +1,5 @@
 import AppKit
+import Funpon
 import KeyboardShortcuts
 import SwiftData
 
@@ -7,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var panel: PanelController?
     private var monitor: ClipboardMonitor?
-    private var settings: SettingsWindowController?
+    private var settings: SettingsWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let context = PersistenceController.shared.mainContext
@@ -28,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.start()
         self.monitor = monitor
 
-        settings = SettingsWindowController()
+        settings = SettingsWindow.fuda()
 
         statusItem = StatusItemController(
             openPanel: { [weak self] in self?.panel?.show() },

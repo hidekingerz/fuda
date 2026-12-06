@@ -1,3 +1,4 @@
+import Funpon
 import KeyboardShortcuts
 import SwiftUI
 
@@ -11,7 +12,7 @@ enum FudaColor {
 struct PanelView: View {
     @ObservedObject var viewModel: PanelViewModel
     @FocusState private var searchFocused: Bool
-    @AppStorage(PanelTextSize.defaultsKey) private var textSize: PanelTextSize = .large
+    @AppStorage(TextSize.panelDefaultsKey) private var textSize: TextSize = .large
     @AppStorage(ConfirmAction.defaultsKey) private var enterAction: ConfirmAction = .default
 
     private var scale: CGFloat { textSize.scale }
@@ -25,9 +26,9 @@ struct PanelView: View {
                 SnippetFormView(viewModel: viewModel, editing: snippet, prefill: prefill)
             }
         }
-        .frame(width: PanelTextSize.baseWidth * scale, height: PanelTextSize.baseHeight * scale)
+        .frame(width: TextSize.panelBaseSize.width * scale, height: TextSize.panelBaseSize.height * scale)
         .background(.regularMaterial)
-        .environment(\.panelTextScale, scale)
+        .environment(\.funponTextScale, scale)
     }
 
     private var listBody: some View {
@@ -154,7 +155,7 @@ struct PanelView: View {
                         }
                     }
                 }
-                .frame(width: PanelTextSize.baseWidth * scale * 0.4)
+                .frame(width: TextSize.panelBaseSize.width * scale * 0.4)
                 Divider()
                 SnippetPreview(
                     entry: viewModel.selectedEntry,
@@ -318,7 +319,7 @@ struct PanelView: View {
 
 /// 履歴とスニペットを切り替えるタブ。選択中は札の藍と生成りで塗る。
 private struct TabSwitcher: View {
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
     @Binding var selection: PanelTab
 
     var body: some View {
@@ -352,7 +353,7 @@ private struct TabSwitcher: View {
 // MARK: - 行
 
 private struct HistoryRow: View {
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
     let entry: PanelEntry
     let isSelected: Bool
     let usageCount: Int
@@ -393,7 +394,7 @@ private struct HistoryRow: View {
         }
         .foregroundStyle(isSelected ? .white : .primary)
         .opacity(entry.isPastable ? 1 : 0.5)
-        .rowBackground(isSelected: isSelected)
+        .funponRowBackground(isSelected: isSelected)
     }
 
     private var secondaryStyle: Color {
@@ -421,7 +422,7 @@ private struct HistoryRow: View {
 }
 
 private struct ActionRow: View {
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
     let action: QuickAction
     let isSelected: Bool
 
@@ -454,13 +455,13 @@ private struct ActionRow: View {
             }
         }
         .foregroundStyle(isSelected ? .white : .primary)
-        .rowBackground(isSelected: isSelected)
+        .funponRowBackground(isSelected: isSelected)
         .help(action.detail)
     }
 }
 
 private struct SnippetRow: View {
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
     let entry: PanelEntry
     let isSelected: Bool
     let isKeywordMatch: Bool
@@ -476,12 +477,12 @@ private struct SnippetRow: View {
             }
         }
         .foregroundStyle(isSelected ? .white : .primary)
-        .rowBackground(isSelected: isSelected)
+        .funponRowBackground(isSelected: isSelected)
     }
 }
 
 private struct KeywordBadge: View {
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
     let keyword: String
     let isSelected: Bool
     let isMatch: Bool
@@ -504,7 +505,7 @@ private struct KeywordBadge: View {
 
 /// 選択中のスニペットの中身。貼る前に確かめられるようにする。
 private struct SnippetPreview: View {
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
     let entry: PanelEntry?
     let usageCount: Int
 
@@ -544,31 +545,3 @@ private struct SnippetPreview: View {
     }
 }
 
-private extension View {
-    func rowBackground(isSelected: Bool) -> some View {
-        padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(isSelected ? Color.accentColor : .clear)
-            )
-    }
-}
-
-private struct KeyHint: View {
-    @Environment(\.panelTextScale) private var scale
-    let key: String
-    let label: String
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text(key)
-                .font(.system(size: 10 * scale, weight: .medium, design: .rounded))
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background(RoundedRectangle(cornerRadius: 3).fill(.quaternary))
-            Text(label)
-                .foregroundStyle(.secondary)
-        }
-    }
-}

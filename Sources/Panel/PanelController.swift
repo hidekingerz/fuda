@@ -1,11 +1,12 @@
 import AppKit
+import Funpon
 import SwiftData
 import SwiftUI
 
 /// 呼び出し元アプリのフォーカスを奪わない NSPanel に SwiftUI ビューをホストする。
 @MainActor
 final class PanelController {
-    private let panel: NSPanel
+    private let panel: FloatingPanel
     private let viewModel: PanelViewModel
     private var keyMonitor: Any?
     private var previousApp: NSRunningApplication?
@@ -18,19 +19,8 @@ final class PanelController {
     init(context: ModelContext) {
         viewModel = PanelViewModel(context: context)
 
-        panel = KeyablePanel(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 420),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
+        // 呼び出し元のアプリのフォーカスを残すため、非アクティブ化パネルにする
+        panel = FloatingPanel(contentSize: TextSize.panelBaseSize, activates: false)
         panel.contentView = NSHostingView(rootView: PanelView(viewModel: viewModel))
 
         viewModel.onConfirm = { [weak self] entry, action in self?.confirm(entry, action: action) }
@@ -79,8 +69,7 @@ final class PanelController {
         if let query, !query.isEmpty {
             viewModel.query = query
         }
-        panel.setContentSize(PanelTextSize.panelSize(for: .current))
-        positionPanel()
+        panel.place(size: FloatingPanel.size(base: TextSize.panelBaseSize, scale: TextSize.currentPanel.scale))
         panel.makeKeyAndOrderFront(nil)
         shownAt = Date()
         installKeyMonitor()
@@ -126,20 +115,6 @@ final class PanelController {
                 viewModel.recordPaste(of: entry, to: target?.bundleIdentifier)
             }
         }
-    }
-
-    // MARK: - 配置
-
-    private func positionPanel() {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        guard let frame = screen?.visibleFrame else { return }
-        let size = panel.frame.size
-        let origin = NSPoint(
-            x: frame.midX - size.width / 2,
-            y: frame.midY - size.height / 2 + frame.height * 0.1
-        )
-        panel.setFrameOrigin(origin)
     }
 
     // MARK: - キー操作
@@ -236,10 +211,4 @@ final class PanelController {
         }
         return false
     }
-}
-
-/// nonactivatingPanel でもキーウィンドウになれるようにする。
-private final class KeyablePanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
 }

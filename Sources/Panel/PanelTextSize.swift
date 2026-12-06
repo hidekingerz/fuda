@@ -1,50 +1,13 @@
-import SwiftUI
+import CoreGraphics
+import Funpon
 
-/// パネルの文字サイズ。倍率でフォントとレイアウトをまとめて拡大する。
-enum PanelTextSize: String, CaseIterable, Identifiable {
-    case standard
-    case large
-    case extraLarge
+/// fuda のパネルの文字サイズ。値と倍率は Funpon の TextSize を使い、保存先のキーと標準の大きさは fuda が持つ。
+extension TextSize {
+    /// 保存先のキー。保存済みの設定を引き継ぐため、名前は変えない。
+    static let panelDefaultsKey = "panelTextSize"
+    /// 文字サイズが標準のときのパネルの大きさ。
+    static let panelBaseSize = CGSize(width: 520, height: 420)
 
-    static let defaultsKey = "panelTextSize"
-    static let baseWidth: CGFloat = 520
-    static let baseHeight: CGFloat = 420
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .standard: "標準"
-        case .large: "大"
-        case .extraLarge: "特大"
-        }
-    }
-
-    var scale: CGFloat {
-        switch self {
-        case .standard: 1.0
-        case .large: 1.2
-        case .extraLarge: 1.4
-        }
-    }
-
-    static var current: PanelTextSize {
-        PanelTextSize(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .large
-    }
-
-    /// 倍率を反映したパネルの大きさ。
-    static func panelSize(for size: PanelTextSize) -> CGSize {
-        CGSize(width: baseWidth * size.scale, height: baseHeight * size.scale)
-    }
-}
-
-private struct PanelTextScaleKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 1.0
-}
-
-extension EnvironmentValues {
-    var panelTextScale: CGFloat {
-        get { self[PanelTextScaleKey.self] }
-        set { self[PanelTextScaleKey.self] = newValue }
-    }
+    /// 今の設定のパネルの文字サイズ。
+    static var currentPanel: TextSize { current(key: panelDefaultsKey) }
 }

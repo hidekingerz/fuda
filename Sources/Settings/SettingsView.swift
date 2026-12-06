@@ -1,21 +1,11 @@
 import Combine
+import Funpon
 import KeyboardShortcuts
 import SwiftData
 import SwiftUI
 
-/// 設定ウィンドウの横幅。高さはタブごとの中身に合わせる。
-private let settingsWidth: CGFloat = 420
-
-private extension View {
-    func settingsForm() -> some View {
-        formStyle(.grouped)
-            .frame(width: settingsWidth)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 struct GeneralSettingsView: View {
-    @AppStorage(PanelTextSize.defaultsKey) private var textSize: PanelTextSize = .large
+    @AppStorage(TextSize.panelDefaultsKey) private var textSize: TextSize = .large
     @AppStorage(ConfirmAction.defaultsKey) private var enterAction: ConfirmAction = .default
 
     var body: some View {
@@ -33,14 +23,14 @@ struct GeneralSettingsView: View {
             }
             Section("表示") {
                 Picker("パネルの文字サイズ", selection: $textSize) {
-                    ForEach(PanelTextSize.allCases) { size in
+                    ForEach(TextSize.allCases) { size in
                         Text(size.label).tag(size)
                     }
                 }
                 .pickerStyle(.segmented)
             }
         }
-        .settingsForm()
+        .funponSettingsForm()
     }
 }
 
@@ -64,7 +54,7 @@ struct ShortcutSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .settingsForm()
+        .funponSettingsForm()
     }
 }
 
@@ -126,7 +116,7 @@ struct HistorySettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .settingsForm()
+        .funponSettingsForm()
         .onAppear { refreshPasteEventCount() }
         .confirmationDialog("貼り付けの記録をすべて消去しますか？", isPresented: $confirmClear) {
             Button("消去", role: .destructive) {
@@ -166,7 +156,7 @@ struct PermissionSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .settingsForm()
+        .funponSettingsForm()
         .onReceive(timer) { _ in
             accessibilityTrusted = AccessibilityPermission.isTrusted
         }
