@@ -50,8 +50,16 @@ enum TrashService {
         return failure.number != timeoutErrorNumber
     }
 
+    /// Finder は空のゴミ箱に empty trash を送ると -128（操作を完了できません）を返すので、
+    /// 中身があるときだけ空にする。
+    static let scriptSource = """
+        tell application "Finder"
+            if (count items of trash) > 0 then empty trash
+        end tell
+        """
+
     @Sendable private static func runFinderScript() -> Failure? {
-        guard let script = NSAppleScript(source: "tell application \"Finder\" to empty trash") else {
+        guard let script = NSAppleScript(source: scriptSource) else {
             return Failure(number: nil, message: "AppleScript を用意できませんでした。")
         }
         var error: NSDictionary?
