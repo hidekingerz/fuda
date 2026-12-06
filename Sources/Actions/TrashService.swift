@@ -8,7 +8,34 @@ enum TrashService {
         let message: String?
     }
 
-    typealias Runner = @Sendable () -> Failure?
+    /// ゴミ箱を空にした結果。
+    enum Outcome: Equatable {
+        /// 空にした。値はゴミ箱にあった項目数（Finder の表示と同じく最上位の項目だけ数える）。
+        case emptied(Int)
+        /// もともと空だった。
+        case alreadyEmpty
+        /// Finder の返事を待ちきれなかった。Finder は空にし続けている。
+        case stillEmptying
+        case failed(Failure)
+
+        /// 画面に短く出す文言。失敗はアラートで知らせるので nil。
+        var hudMessage: String? {
+            switch self {
+            case .emptied(let count): "\(count) 項目を削除しました"
+            case .alreadyEmpty: "ゴミ箱は空です"
+            case .stillEmptying: "ゴミ箱を空にしています"
+            case .failed: nil
+            }
+        }
+
+        /// 実際に空にしたときだけ、Finder と同じ効果音を鳴らす。
+        var playsSound: Bool {
+            if case .emptied = self { return true }
+            return false
+        }
+    }
+
+    typealias Runner = @Sendable () -> Outcome
 
     /// Apple Events の送信が許可されていないときのエラー番号（errAEEventNotPermitted）。
     static let notPermittedErrorNumber = -1743
@@ -19,6 +46,11 @@ enum TrashService {
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
     )!
 
+    /// Finder がゴミ箱を空にしたときに鳴らす音。
+    private static let emptyTrashSoundURL = URL(
+        fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/finder/empty trash.aif"
+    )
+
     /// Finder は空にし終えるまで返事をしないので、メインスレッドを塞がないよう専用のキューで実行する。
     /// NSAppleScript は 1 つのスレッドに閉じていればメイン以外でも使える。
     private static let queue = DispatchQueue(label: "com.hidekingerz.fuda.trash")
@@ -27,55 +59,68 @@ enum TrashService {
 
     /// Finder にゴミ箱を空にさせる。外付けディスクのゴミ箱も対象になる。
     /// 確認は出さない。実行中に押されたぶんは無視する。
-    /// 成功時は Finder の効果音に任せ、失敗時だけアラートで知らせる。
+    /// 結果は画面に短く表示し、失敗したときだけアラートで知らせる。
     @MainActor
     static func empty(
         runner: @escaping Runner = runFinderScript,
-        completion: @escaping @MainActor (Failure?) -> Void = report
+        completion: @escaping @MainActor (Outcome) -> Void = report
     ) {
         guard !isRunning else { return }
         isRunning = true
         queue.async {
-            let failure = runner()
+            let outcome = runner()
             Task { @MainActor in
                 isRunning = false
-                completion(failure)
+                completion(outcome)
             }
         }
     }
 
-    /// アラートで知らせるべき失敗か。タイムアウトは Finder がまだ空にしている途中なので知らせない。
-    static func shouldReport(_ failure: Failure?) -> Bool {
-        guard let failure else { return false }
-        return failure.number != timeoutErrorNumber
+    /// スクリプトが返した項目数と失敗から結果を決める。
+    static func outcome(count: Int?, failure: Failure?) -> Outcome {
+        if let failure {
+            return failure.number == timeoutErrorNumber ? .stillEmptying : .failed(failure)
+        }
+        guard let count, count > 0 else { return .alreadyEmpty }
+        return .emptied(count)
     }
 
     /// Finder は空のゴミ箱に empty trash を送ると -128（操作を完了できません）を返すので、
-    /// 中身があるときだけ空にする。
+    /// 中身があるときだけ空にする。空にする前の項目数を返す。
     static let scriptSource = """
         tell application "Finder"
-            if (count items of trash) > 0 then empty trash
+            set itemCount to count items of trash
+            if itemCount > 0 then empty trash
+            return itemCount
         end tell
         """
 
-    @Sendable private static func runFinderScript() -> Failure? {
+    @Sendable private static func runFinderScript() -> Outcome {
         guard let script = NSAppleScript(source: scriptSource) else {
-            return Failure(number: nil, message: "AppleScript を用意できませんでした。")
+            return .failed(Failure(number: nil, message: "AppleScript を用意できませんでした。"))
         }
         var error: NSDictionary?
-        script.executeAndReturnError(&error)
-        guard let error else { return nil }
-        return Failure(
-            number: error[NSAppleScript.errorNumber] as? Int,
-            message: error[NSAppleScript.errorMessage] as? String
-        )
+        let result = script.executeAndReturnError(&error)
+        let failure = error.map {
+            Failure(
+                number: $0[NSAppleScript.errorNumber] as? Int,
+                message: $0[NSAppleScript.errorMessage] as? String
+            )
+        }
+        return outcome(count: failure == nil ? Int(result.int32Value) : nil, failure: failure)
     }
 
     @MainActor
-    private static func report(_ failure: Failure?) {
-        guard let failure else { return }
+    private static func report(_ outcome: Outcome) {
+        if let message = outcome.hudMessage {
+            HUD.shared.show(symbolName: "trash", message: message)
+            if outcome.playsSound {
+                NSSound(contentsOf: emptyTrashSoundURL, byReference: true)?.play()
+            }
+            return
+        }
+        guard case .failed(let failure) = outcome else { return }
         NSLog("ゴミ箱を空にできませんでした: \(failure)")
-        guard shouldReport(failure) else { return }
 
         let notPermitted = failure.number == notPermittedErrorNumber
         let alert = NSAlert()

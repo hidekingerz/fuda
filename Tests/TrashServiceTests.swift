@@ -9,7 +9,7 @@ final class TrashServiceTests: XCTestCase {
         TrashService.empty(
             runner: {
                 ranOnMain.set(Thread.isMainThread)
-                return nil
+                return .alreadyEmpty
             },
             completion: { _ in done.fulfill() }
         )
@@ -25,22 +25,38 @@ final class TrashServiceTests: XCTestCase {
             runner: {
                 calls.increment()
                 gate.wait()
-                return nil
+                return .alreadyEmpty
             },
             completion: { _ in done.fulfill() }
         )
-        TrashService.empty(runner: { calls.increment(); return nil }, completion: { _ in XCTFail("二重に実行された") })
+        TrashService.empty(runner: { calls.increment(); return .alreadyEmpty }, completion: { _ in XCTFail("二重に実行された") })
         gate.signal()
         wait(for: [done], timeout: 2)
         XCTAssertEqual(calls.value, 1)
     }
 
-    func testOnlyRealFailuresAreReported() {
-        XCTAssertFalse(TrashService.shouldReport(nil))
+    func testOutcomeFromScriptResult() {
+        XCTAssertEqual(TrashService.outcome(count: 12, failure: nil), .emptied(12))
+        XCTAssertEqual(TrashService.outcome(count: 0, failure: nil), .alreadyEmpty)
+        XCTAssertEqual(TrashService.outcome(count: nil, failure: nil), .alreadyEmpty)
         // タイムアウトは Finder が空にし続けているだけなので、失敗として扱わない
-        XCTAssertFalse(TrashService.shouldReport(.init(number: TrashService.timeoutErrorNumber, message: nil)))
-        XCTAssertTrue(TrashService.shouldReport(.init(number: TrashService.notPermittedErrorNumber, message: nil)))
-        XCTAssertTrue(TrashService.shouldReport(.init(number: -1, message: "x")))
+        let timeout = TrashService.Failure(number: TrashService.timeoutErrorNumber, message: nil)
+        XCTAssertEqual(TrashService.outcome(count: nil, failure: timeout), .stillEmptying)
+        let denied = TrashService.Failure(number: TrashService.notPermittedErrorNumber, message: nil)
+        XCTAssertEqual(TrashService.outcome(count: nil, failure: denied), .failed(denied))
+    }
+
+    func testHUDMessages() {
+        XCTAssertEqual(TrashService.Outcome.emptied(12).hudMessage, "12 項目を削除しました")
+        XCTAssertEqual(TrashService.Outcome.alreadyEmpty.hudMessage, "ゴミ箱は空です")
+        XCTAssertEqual(TrashService.Outcome.stillEmptying.hudMessage, "ゴミ箱を空にしています")
+        XCTAssertNil(TrashService.Outcome.failed(.init(number: -1, message: nil)).hudMessage)
+    }
+
+    func testSoundOnlyWhenEmptied() {
+        XCTAssertTrue(TrashService.Outcome.emptied(1).playsSound)
+        XCTAssertFalse(TrashService.Outcome.alreadyEmpty.playsSound)
+        XCTAssertFalse(TrashService.Outcome.stillEmptying.playsSound)
     }
 }
 
