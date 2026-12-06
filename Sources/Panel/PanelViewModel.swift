@@ -14,11 +14,14 @@ final class PanelViewModel: ObservableObject {
     @Published var query: String = "" {
         didSet { applyFilter(resetSelection: true) }
     }
-    /// 今表示しているモード。最後に開いていたモードを覚える。
+    /// 今表示しているモード。最後に開いていた履歴かスニペットを覚える。
+    /// アクションモードは覚えない。⌘⇧V → ⏎ のつもりで取り消せないアクションを実行しないため。
     @Published var tab: PanelTab {
         didSet {
             guard tab != oldValue else { return }
-            defaults.set(tab.rawValue, forKey: PanelTab.defaultsKey)
+            if tab != .actions {
+                defaults.set(tab.rawValue, forKey: PanelTab.defaultsKey)
+            }
             applyFilter(resetSelection: true)
         }
     }

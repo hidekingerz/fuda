@@ -144,12 +144,14 @@ final class PanelViewModelTabTests: XCTestCase {
         XCTAssertEqual(viewModel.selectedAction, .emptyTrash)
     }
 
-    func testActionsTabIsRemembered() {
+    func testActionsTabIsNotRemembered() {
+        // ⌘⇧V → ⏎ のつもりでゴミ箱を空にしないよう、アクションモードでは開き直さない
+        viewModel.tab = .snippets
         viewModel.tab = .actions
+        XCTAssertEqual(defaults.string(forKey: PanelTab.defaultsKey), "snippets")
         let reopened = PanelViewModel(context: container.mainContext, defaults: defaults)
         reopened.resetForShow()
-        XCTAssertEqual(reopened.tab, .actions)
-        XCTAssertEqual(reopened.selectedIndex, 0)
+        XCTAssertEqual(reopened.tab, .snippets)
     }
 
     func testConfirmInActionsRunsAction() {

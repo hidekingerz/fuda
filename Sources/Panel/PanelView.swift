@@ -202,7 +202,7 @@ struct PanelView: View {
         }
     }
 
-    /// アクションは名前だけで選べるので、1 回のクリックで実行する。
+    /// 取り消せないアクションもあるので、クリックで選択、ダブルクリックで実行にする。
     private var actionList: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -211,9 +211,12 @@ struct PanelView: View {
                         ActionRow(action: action, isSelected: index == viewModel.selectedIndex)
                             .id(action)
                             .contentShape(Rectangle())
-                            .onTapGesture {
+                            .onTapGesture(count: 2) {
                                 viewModel.selectedIndex = index
                                 viewModel.confirmSelection()
+                            }
+                            .onTapGesture {
+                                viewModel.selectedIndex = index
                             }
                             .contextMenu {
                                 Button("実行") {

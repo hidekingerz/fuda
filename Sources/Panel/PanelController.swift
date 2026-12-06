@@ -132,9 +132,19 @@ final class PanelController {
         }
     }
 
+    /// 日本語入力などで変換中の文字があるか。あれば ⏎ や ↑↓ は変換の操作なので、パネルでは扱わない。
+    static func isComposingText(_ responder: NSResponder?) -> Bool {
+        (responder as? NSTextView)?.hasMarkedText() ?? false
+    }
+
     /// 処理したら true（イベントを飲み込む）。
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+        // 変換を確定する ⏎ で項目を確定（アクションなら実行）しないよう、入力メソッドに任せる
+        if Self.isComposingText(panel.firstResponder) {
+            return false
+        }
 
         if case .form = viewModel.mode {
             if event.keyCode == 53 { // esc
