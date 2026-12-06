@@ -228,3 +228,59 @@ final class PanelViewModelTabTests: XCTestCase {
         }
     }
 }
+
+/// パネルのエラーは、起こした操作の文脈でだけ出す（#32）。
+@MainActor
+final class PanelErrorMessageTests: XCTestCase {
+    private var container: ModelContainer!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+    private var viewModel: PanelViewModel!
+
+    override func setUp() async throws {
+        container = try PersistenceController.inMemory()
+        suiteName = "fuda.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        let history = HistoryStore(context: container.mainContext)
+        try history.record("one")
+        try history.record("two")
+        viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        viewModel.resetForShow()
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    func testCancelFormClearsFormError() {
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "", content: "", keyword: "")
+        XCTAssertNotNil(viewModel.errorMessage)
+        viewModel.cancelForm()
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testOpeningFormClearsListError() {
+        viewModel.errorMessage = "一覧のエラー"
+        viewModel.beginNewSnippet()
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testMovingSelectionClearsListError() {
+        viewModel.errorMessage = "一覧のエラー"
+        viewModel.moveSelection(by: 1)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testSwitchingTabClearsListError() {
+        viewModel.errorMessage = "一覧のエラー"
+        viewModel.toggleTab()
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testChangingQueryClearsListError() {
+        viewModel.errorMessage = "一覧のエラー"
+        viewModel.query = "o"
+        XCTAssertNil(viewModel.errorMessage)
+    }
+}
