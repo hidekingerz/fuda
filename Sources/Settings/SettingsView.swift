@@ -41,7 +41,7 @@ struct ShortcutSettingsView: View {
                 KeyboardShortcuts.Recorder("パネルを開く:", name: .togglePanel)
                 KeyboardShortcuts.Recorder("スニペットを開く:", name: .toggleSnippets)
                 KeyboardShortcuts.Recorder("アクションを開く:", name: .toggleActions)
-                Text("パネルは前回のモードで開きます。開いたあとは ⇥ で履歴・スニペット・アクションを切り替えられます。")
+                Text("パネルは前回のタブで開きます。開いたあとは ⇥ で履歴・スニペット・アクションを切り替えられます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -65,6 +65,7 @@ struct HistorySettingsView: View {
     @AppStorage(PasteEventStore.retentionDaysKey) private var retentionDays: Int = PasteEventStore.defaultRetentionDays
     @State private var pasteEventCount = 0
     @State private var confirmClear = false
+    @State private var clearFailed = false
 
     private let pasteEvents = PasteEventStore(context: PersistenceController.shared.mainContext)
 
@@ -120,12 +121,22 @@ struct HistorySettingsView: View {
         .onAppear { refreshPasteEventCount() }
         .confirmationDialog("貼り付けの記録をすべて消去しますか？", isPresented: $confirmClear) {
             Button("消去", role: .destructive) {
-                try? pasteEvents.deleteAll()
+                do {
+                    try pasteEvents.deleteAll()
+                } catch {
+                    NSLog("貼り付けの記録の消去に失敗: \(error)")
+                    clearFailed = true
+                }
                 refreshPasteEventCount()
             }
             Button("キャンセル", role: .cancel) {}
         } message: {
             Text("「よく使う順」の並びがリセットされます。この操作は取り消せません。")
+        }
+        .alert("貼り付けの記録を消去できませんでした", isPresented: $clearFailed) {
+            Button("閉じる", role: .cancel) {}
+        } message: {
+            Text("もう一度お試しください。続くときは fuda を再起動してください。")
         }
     }
 
@@ -136,8 +147,6 @@ struct HistorySettingsView: View {
 
 struct PermissionSettingsView: View {
     @State private var accessibilityTrusted = AccessibilityPermission.isTrusted
-
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
@@ -157,8 +166,14 @@ struct PermissionSettingsView: View {
             }
         }
         .funponSettingsForm()
-        .onReceive(timer) { _ in
-            accessibilityTrusted = AccessibilityPermission.isTrusted
-        }
+        // 設定ウインドウは閉じても中身を持ち続けるので、タイマーで見張らない。
+        // システム設定で許可して fuda に戻ったとき（前面に来た、ウインドウがキーになった）に確かめる。
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
+    }
+
+    private func refresh() {
+        accessibilityTrusted = AccessibilityPermission.isTrusted
     }
 }
