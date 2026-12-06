@@ -1,3 +1,4 @@
+import KeyboardShortcuts
 import SwiftUI
 
 /// 札の色。アプリアイコンの藍と生成りに合わせる。
@@ -61,28 +62,30 @@ struct PanelView: View {
             TabSwitcher(selection: $viewModel.tab)
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField(viewModel.tab == .history ? "履歴を検索" : "スニペットを検索", text: $viewModel.query)
+            TextField("\(viewModel.tab.label)を検索", text: $viewModel.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 16 * scale))
                 .focused($searchFocused)
                 .onSubmit { viewModel.confirmSelection() }
-            Menu {
-                Picker("並び順", selection: Binding(
-                    get: { viewModel.sortOrder },
-                    set: { viewModel.sortOrder = $0 }
-                )) {
-                    ForEach(viewModel.tab.sortOrders) { order in
-                        Text(order.label(in: viewModel.tab)).tag(order)
+            if !viewModel.tab.sortOrders.isEmpty {
+                Menu {
+                    Picker("並び順", selection: Binding(
+                        get: { viewModel.sortOrder },
+                        set: { viewModel.sortOrder = $0 }
+                    )) {
+                        ForEach(viewModel.tab.sortOrders) { order in
+                            Text(order.label(in: viewModel.tab)).tag(order)
+                        }
                     }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
                 }
-                .pickerStyle(.inline)
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("並び順: \(viewModel.sortOrder.label(in: viewModel.tab))")
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("並び順: \(viewModel.sortOrder.label(in: viewModel.tab))")
             if viewModel.tab == .snippets {
                 Button {
                     viewModel.beginNewSnippet()
@@ -159,14 +162,18 @@ struct PanelView: View {
                 )
             }
         case .actions:
-            EmptyView()
+            if viewModel.actionResults.isEmpty {
+                emptyState
+            } else {
+                actionList
+            }
         }
     }
 
     private var emptyState: some View {
         VStack(spacing: 6) {
             Spacer()
-            Image(systemName: viewModel.tab == .history ? "doc.on.clipboard" : "text.quote")
+            Image(systemName: emptyIcon)
                 .font(.system(size: 28 * scale))
                 .foregroundStyle(.tertiary)
             Text(emptyMessage)
@@ -183,7 +190,45 @@ struct PanelView: View {
         switch viewModel.tab {
         case .history: return "コピーした内容がここに並びます"
         case .snippets: return "⌘N でスニペットを追加します"
-        case .actions: return ""
+        case .actions: return "アクションはありません"
+        }
+    }
+
+    private var emptyIcon: String {
+        switch viewModel.tab {
+        case .history: "doc.on.clipboard"
+        case .snippets: "text.quote"
+        case .actions: "bolt"
+        }
+    }
+
+    /// アクションは名前だけで選べるので、1 回のクリックで実行する。
+    private var actionList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(Array(viewModel.actionResults.enumerated()), id: \.element) { index, action in
+                        ActionRow(action: action, isSelected: index == viewModel.selectedIndex)
+                            .id(action)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                viewModel.selectedIndex = index
+                                viewModel.confirmSelection()
+                            }
+                            .contextMenu {
+                                Button("実行") {
+                                    viewModel.selectedIndex = index
+                                    viewModel.confirmSelection()
+                                }
+                            }
+                    }
+                }
+                .padding(6)
+            }
+            .onChange(of: viewModel.selectedIndex) { _, index in
+                guard viewModel.actionResults.indices.contains(index) else { return }
+                proxy.scrollTo(viewModel.actionResults[index], anchor: .center)
+            }
         }
     }
 
@@ -240,8 +285,12 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack(spacing: 14) {
-            KeyHint(key: "⏎", label: enterAction.shortLabel)
-            KeyHint(key: "⇧⏎", label: enterAction.alternate.shortLabel)
+            if viewModel.tab == .actions {
+                KeyHint(key: "⏎", label: "実行")
+            } else {
+                KeyHint(key: "⏎", label: enterAction.shortLabel)
+                KeyHint(key: "⇧⏎", label: enterAction.alternate.shortLabel)
+            }
             if viewModel.tab == .snippets {
                 KeyHint(key: "⌘N", label: "追加")
                 KeyHint(key: "⌘E", label: "編集")
@@ -253,7 +302,7 @@ struct PanelView: View {
                 Text(viewModel.sortOrder.label(in: viewModel.tab))
                     .foregroundStyle(.secondary)
             }
-            Text("\(viewModel.results.count) 件")
+            Text("\(viewModel.itemCount) 件")
                 .foregroundStyle(.secondary)
         }
         .font(.system(size: 11 * scale))
@@ -365,6 +414,32 @@ private struct HistoryRow: View {
             Image(systemName: entry.isPinned ? "pin.fill" : "doc.on.clipboard")
                 .foregroundStyle(isSelected ? .white : .secondary)
         }
+    }
+}
+
+private struct ActionRow: View {
+    @Environment(\.panelTextScale) private var scale
+    let action: QuickAction
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: action.symbolName)
+                .foregroundStyle(isSelected ? .white : .secondary)
+                .frame(width: 16 * scale)
+            Text(action.label)
+                .lineLimit(1)
+                .font(.system(size: 13 * scale))
+            Spacer()
+            if let shortcut = KeyboardShortcuts.getShortcut(for: action.shortcutName) {
+                Text(shortcut.description)
+                    .font(.system(size: 11 * scale, design: .rounded))
+                    .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
+                    .help("割り当て済みのショートカット")
+            }
+        }
+        .foregroundStyle(isSelected ? .white : .primary)
+        .rowBackground(isSelected: isSelected)
     }
 }
 

@@ -30,6 +30,11 @@ final class PanelController {
 
         viewModel.onConfirm = { [weak self] entry, action in self?.confirm(entry, action: action) }
         viewModel.onDismiss = { [weak self] in self?.hide() }
+        // 失敗時のアラートがパネルの陰に隠れないよう、閉じてから実行する
+        viewModel.onRunAction = { [weak self] action in
+            self?.hide()
+            action.run()
+        }
 
         NotificationCenter.default.addObserver(
             forName: .historyDidChange, object: nil, queue: .main
@@ -149,8 +154,11 @@ final class PanelController {
         case 125: // ↓
             viewModel.moveSelection(by: 1)
             return true
-        case 48 where flags.isEmpty || flags == .shift: // tab でモード切り替え
+        case 48 where flags.isEmpty: // tab で次のモードへ
             viewModel.toggleTab()
+            return true
+        case 48 where flags == .shift: // ⇧tab で前のモードへ
+            viewModel.previousTab()
             return true
         case 36, 76: // return / enter（⇧ でもう一方の動作）
             viewModel.confirmSelection(
@@ -174,6 +182,9 @@ final class PanelController {
                 return true
             case "2":
                 viewModel.tab = .snippets
+                return true
+            case "3":
+                viewModel.tab = .actions
                 return true
             default:
                 break

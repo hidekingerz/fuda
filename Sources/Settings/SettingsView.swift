@@ -22,7 +22,8 @@ struct SettingsView: View {
             Section("ショートカット") {
                 KeyboardShortcuts.Recorder("パネルを開く:", name: .togglePanel)
                 KeyboardShortcuts.Recorder("スニペットを開く:", name: .toggleSnippets)
-                Text("パネルは前回のモードで開きます。開いたあとは ⇥ で履歴とスニペットを切り替えられます。")
+                KeyboardShortcuts.Recorder("アクションを開く:", name: .toggleActions)
+                Text("パネルは前回のモードで開きます。開いたあとは ⇥ で履歴・スニペット・アクションを切り替えられます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
