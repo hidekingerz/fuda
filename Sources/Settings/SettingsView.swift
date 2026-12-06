@@ -2,39 +2,23 @@ import KeyboardShortcuts
 import SwiftData
 import SwiftUI
 
-struct SettingsView: View {
-    @AppStorage(HistoryStore.limitKey) private var historyLimit: Int = HistoryStore.defaultLimit
-    @AppStorage(HistoryStore.imageLimitKey) private var imageLimit: Int = HistoryStore.defaultImageLimit
-    @AppStorage(HistoryStore.imageMaxBytesKey) private var imageMaxBytes: Int = HistoryStore.defaultImageMaxBytes
-    @AppStorage(PasteEventStore.retentionDaysKey) private var retentionDays: Int = PasteEventStore.defaultRetentionDays
+/// 設定ウィンドウの横幅。高さはタブごとの中身に合わせる。
+private let settingsWidth: CGFloat = 420
+
+private extension View {
+    func settingsForm() -> some View {
+        formStyle(.grouped)
+            .frame(width: settingsWidth)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct GeneralSettingsView: View {
     @AppStorage(PanelTextSize.defaultsKey) private var textSize: PanelTextSize = .large
     @AppStorage(ConfirmAction.defaultsKey) private var enterAction: ConfirmAction = .default
-    @State private var accessibilityTrusted = AccessibilityPermission.isTrusted
-    @State private var pasteEventCount = 0
-    @State private var confirmClear = false
-
-    private let pasteEvents = PasteEventStore(context: PersistenceController.shared.mainContext)
-
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
-            Section("ショートカット") {
-                KeyboardShortcuts.Recorder("パネルを開く:", name: .togglePanel)
-                KeyboardShortcuts.Recorder("スニペットを開く:", name: .toggleSnippets)
-                KeyboardShortcuts.Recorder("アクションを開く:", name: .toggleActions)
-                Text("パネルは前回のモードで開きます。開いたあとは ⇥ で履歴・スニペット・アクションを切り替えられます。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section("アクション") {
-                ForEach(QuickAction.allCases) { action in
-                    KeyboardShortcuts.Recorder("\(action.label):", name: action.shortcutName)
-                }
-                Text("ショートカットを割り当てると、どのアプリを使っていても実行できます。ゴミ箱を空にするときは確認しません。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             Section("Enter の動作") {
                 Picker("⏎ で", selection: $enterAction) {
                     ForEach(ConfirmAction.allCases) { action in
@@ -54,6 +38,47 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
             }
+        }
+        .settingsForm()
+    }
+}
+
+struct ShortcutSettingsView: View {
+    var body: some View {
+        Form {
+            Section("パネル") {
+                KeyboardShortcuts.Recorder("パネルを開く:", name: .togglePanel)
+                KeyboardShortcuts.Recorder("スニペットを開く:", name: .toggleSnippets)
+                KeyboardShortcuts.Recorder("アクションを開く:", name: .toggleActions)
+                Text("パネルは前回のモードで開きます。開いたあとは ⇥ で履歴・スニペット・アクションを切り替えられます。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("アクション") {
+                ForEach(QuickAction.allCases) { action in
+                    KeyboardShortcuts.Recorder("\(action.label):", name: action.shortcutName)
+                }
+                Text("ショートカットを割り当てると、どのアプリを使っていても実行できます。ゴミ箱を空にするときは確認しません。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .settingsForm()
+    }
+}
+
+struct HistorySettingsView: View {
+    @AppStorage(HistoryStore.limitKey) private var historyLimit: Int = HistoryStore.defaultLimit
+    @AppStorage(HistoryStore.imageLimitKey) private var imageLimit: Int = HistoryStore.defaultImageLimit
+    @AppStorage(HistoryStore.imageMaxBytesKey) private var imageMaxBytes: Int = HistoryStore.defaultImageMaxBytes
+    @AppStorage(PasteEventStore.retentionDaysKey) private var retentionDays: Int = PasteEventStore.defaultRetentionDays
+    @State private var pasteEventCount = 0
+    @State private var confirmClear = false
+
+    private let pasteEvents = PasteEventStore(context: PersistenceController.shared.mainContext)
+
+    var body: some View {
+        Form {
             Section("履歴") {
                 Stepper(value: $historyLimit, in: 10...2000, step: 10) {
                     HStack {
@@ -99,26 +124,8 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Section("権限") {
-                HStack {
-                    Image(systemName: accessibilityTrusted ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(accessibilityTrusted ? .green : .red)
-                    Text(accessibilityTrusted ? "アクセシビリティ: 許可済み" : "アクセシビリティ: 未許可")
-                    Spacer()
-                    if !accessibilityTrusted {
-                        Button("システム設定を開く") { AccessibilityPermission.openSystemSettings() }
-                    }
-                }
-                Text("「貼り付け」（元のアプリへの ⌘V 送信）にだけ必要です。「コピーのみ」では使いません。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
-        .formStyle(.grouped)
-        .frame(width: 420)
-        .onReceive(timer) { _ in
-            accessibilityTrusted = AccessibilityPermission.isTrusted
-        }
+        .settingsForm()
         .onAppear { refreshPasteEventCount() }
         .confirmationDialog("貼り付けの記録をすべて消去しますか？", isPresented: $confirmClear) {
             Button("消去", role: .destructive) {
@@ -133,5 +140,34 @@ struct SettingsView: View {
 
     private func refreshPasteEventCount() {
         pasteEventCount = (try? pasteEvents.count()) ?? 0
+    }
+}
+
+struct PermissionSettingsView: View {
+    @State private var accessibilityTrusted = AccessibilityPermission.isTrusted
+
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Form {
+            Section("アクセシビリティ") {
+                HStack {
+                    Image(systemName: accessibilityTrusted ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundStyle(accessibilityTrusted ? .green : .red)
+                    Text(accessibilityTrusted ? "アクセシビリティ: 許可済み" : "アクセシビリティ: 未許可")
+                    Spacer()
+                    if !accessibilityTrusted {
+                        Button("システム設定を開く") { AccessibilityPermission.openSystemSettings() }
+                    }
+                }
+                Text("「貼り付け」（元のアプリへの ⌘V 送信）にだけ必要です。「コピーのみ」では使いません。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .settingsForm()
+        .onReceive(timer) { _ in
+            accessibilityTrusted = AccessibilityPermission.isTrusted
+        }
     }
 }
