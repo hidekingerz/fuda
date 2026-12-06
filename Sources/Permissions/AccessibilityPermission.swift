@@ -10,7 +10,8 @@ enum AccessibilityPermission {
     /// 未許可ならシステムのプロンプトを出す。戻り値は現在の許可状態。
     @discardableResult
     static func requestIfNeeded() -> Bool {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        // kAXTrustedCheckOptionPrompt はグローバル変数で Swift 6 では並行処理安全でないため、同じ値の文字列を使う
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)
     }
 
