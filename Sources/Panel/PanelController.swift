@@ -9,6 +9,11 @@ final class PanelController {
     private let viewModel: PanelViewModel
     private var keyMonitor: Any?
     private var previousApp: NSRunningApplication?
+    /// 開いた時刻。閉じているときは nil。開いた直後のキーの喪失を見分けるのに使う。
+    private var shownAt: Date?
+
+    /// 開いてからこの秒数のうちにキーを失ったら、利用者の操作ではなく、ほかのアプリの切り替えとみなす。
+    static let reclaimKeyGrace: TimeInterval = 0.5
 
     init(context: ModelContext) {
         viewModel = PanelViewModel(context: context)
@@ -47,7 +52,7 @@ final class PanelController {
         NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.hide() }
+            Task { @MainActor in self?.panelDidResignKey() }
         }
     }
 
@@ -77,12 +82,34 @@ final class PanelController {
         panel.setContentSize(PanelTextSize.panelSize(for: .current))
         positionPanel()
         panel.makeKeyAndOrderFront(nil)
+        shownAt = Date()
         installKeyMonitor()
     }
 
     func hide() {
+        shownAt = nil
         removeKeyMonitor()
         panel.orderOut(nil)
+    }
+
+    /// キーを失ったら閉じる。ただし開いた直後なら、ほかのアプリの切り替えに巻き込まれたとみなして閉じない。
+    /// 例: tatami のピッカーを開いたまま呼び出すと、ピッカーが閉じるときに元のアプリを前面に戻し、キーを奪っていく。
+    /// そのときは前面に来たアプリを貼り付け先にして、キーを取り戻す。
+    private func panelDidResignKey() {
+        guard panel.isVisible else { return }
+        guard Self.shouldReclaimKey(shownAt: shownAt, now: Date()) else {
+            hide()
+            return
+        }
+        if let front = NSWorkspace.shared.frontmostApplication, front != .current {
+            previousApp = front
+        }
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    static func shouldReclaimKey(shownAt: Date?, now: Date) -> Bool {
+        guard let shownAt else { return false }
+        return now.timeIntervalSince(shownAt) < reclaimKeyGrace
     }
 
     // MARK: - 確定
