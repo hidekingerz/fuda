@@ -28,19 +28,31 @@ struct SnippetFormView: View {
             Text(heading)
                 .font(.system(size: 15 * scale, weight: .semibold))
 
-            TextField("タイトル", text: $title)
-                .font(.system(size: 13 * scale))
-                .textFieldStyle(.roundedBorder)
-                .focused($titleFocused)
-
-            TextField("キーワード（任意）", text: $keyword)
-                .font(.system(size: 13 * scale))
-                .textFieldStyle(.roundedBorder)
-
-            TextEditor(text: $content)
-                .font(.system(size: 13 * scale, design: .monospaced))
-                .frame(minHeight: 160)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            // 入力を始めるとプレースホルダーは消えるので、欄の名前は横に出しておく
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
+                    fieldLabel("タイトル")
+                    TextField("タイトル", text: $title, prompt: Text(""))
+                        .font(.system(size: 13 * scale))
+                        .textFieldStyle(.roundedBorder)
+                        .focused($titleFocused)
+                }
+                GridRow {
+                    fieldLabel("キーワード")
+                    TextField("キーワード", text: $keyword, prompt: Text("任意"))
+                        .font(.system(size: 13 * scale))
+                        .textFieldStyle(.roundedBorder)
+                }
+                GridRow(alignment: .top) {
+                    fieldLabel("内容")
+                        .padding(.top, 4)
+                    TextEditor(text: $content)
+                        .font(.system(size: 13 * scale, design: .monospaced))
+                        .frame(minHeight: 160)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                        .accessibilityLabel("内容")
+                }
+            }
 
             if let message = viewModel.errorMessage {
                 Text(message)
@@ -69,8 +81,16 @@ struct SnippetFormView: View {
         .onAppear { titleFocused = true }
     }
 
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12 * scale))
+            .foregroundStyle(.secondary)
+            .gridColumnAlignment(.trailing)
+            .accessibilityHidden(true)
+    }
+
     private var heading: String {
         if editing != nil { return "スニペットを編集" }
-        return prefill == nil ? "スニペットを追加" : "履歴からスニペットを作成"
+        return prefill == nil ? "スニペットを追加" : "履歴をスニペットにする"
     }
 }

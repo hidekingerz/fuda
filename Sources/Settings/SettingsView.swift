@@ -10,7 +10,7 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Enter の動作") {
+            Section("⏎ の動作") {
                 Picker("⏎ で", selection: $enterAction) {
                     ForEach(ConfirmAction.allCases) { action in
                         Text(action.label).tag(action)
@@ -120,7 +120,7 @@ struct HistorySettingsView: View {
         .funponSettingsForm()
         .onAppear { refreshPasteEventCount() }
         .confirmationDialog("貼り付けの記録をすべて消去しますか？", isPresented: $confirmClear) {
-            Button("消去", role: .destructive) {
+            Button("記録を消去", role: .destructive) {
                 do {
                     try pasteEvents.deleteAll()
                 } catch {

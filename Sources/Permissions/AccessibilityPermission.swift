@@ -25,8 +25,9 @@ enum AccessibilityPermission {
     @MainActor
     static func showGuideAlert() {
         let alert = NSAlert()
-        alert.messageText = "アクセシビリティ権限が必要です"
-        alert.informativeText = "fuda が元のアプリへ貼り付け（Cmd+V）を送るには、システム設定の「プライバシーとセキュリティ > アクセシビリティ」で fuda を許可してください。"
+        // このダイアログが出る時点で、内容はクリップボードにコピー済み（PasteService.paste が先にコピーする）。
+        alert.messageText = "貼り付けるにはアクセシビリティ権限が必要です"
+        alert.informativeText = "内容はクリップボードにコピーしました。⌘V で貼り付けられます。選んだら元のアプリへ直接貼り付けるには、システム設定 > プライバシーとセキュリティ > アクセシビリティ で fuda を許可してください。"
         alert.alertStyle = .warning
         alert.addButton(withTitle: "システム設定を開く")
         alert.addButton(withTitle: "あとで")

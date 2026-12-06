@@ -47,7 +47,7 @@ final class TrashServiceTests: XCTestCase {
     }
 
     func testHUDMessages() {
-        XCTAssertEqual(TrashService.Outcome.emptied(12).hudMessage, "12 項目を削除しました")
+        XCTAssertEqual(TrashService.Outcome.emptied(12).hudMessage, "ゴミ箱の 12 項目を削除しました")
         XCTAssertEqual(TrashService.Outcome.alreadyEmpty.hudMessage, "ゴミ箱は空です")
         XCTAssertEqual(TrashService.Outcome.stillEmptying.hudMessage, "ゴミ箱を空にしています")
         XCTAssertNil(TrashService.Outcome.failed(.init(number: -1, message: nil)).hudMessage)

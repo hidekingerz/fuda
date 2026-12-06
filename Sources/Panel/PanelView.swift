@@ -85,6 +85,7 @@ struct PanelView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .accessibilityLabel("並び順")
                 .help("並び順: \(viewModel.sortOrder.label(in: viewModel.tab))")
             }
             if viewModel.tab == .snippets {
@@ -94,6 +95,7 @@ struct PanelView: View {
                     Image(systemName: "plus")
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("スニペットを追加")
                 .help("スニペットを追加 (⌘N)")
             }
         }
@@ -190,8 +192,9 @@ struct PanelView: View {
         if !viewModel.query.isEmpty { return "一致する項目がありません" }
         switch viewModel.tab {
         case .history: return "コピーした内容がここに並びます"
-        case .snippets: return "⌘N でスニペットを追加します"
-        case .actions: return "アクションはありません"
+        case .snippets: return "よく使う文を登録しておくと、すぐ貼り付けられます。⌘N で追加"
+        // アクションは常にあるので、空になるのは検索で一致しないときだけ
+        case .actions: return "一致する項目がありません"
         }
     }
 

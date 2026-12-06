@@ -21,7 +21,8 @@ enum TrashService {
         /// 画面に短く出す文言。失敗はアラートで知らせるので nil。
         var hudMessage: String? {
             switch self {
-            case .emptied(let count): "\(count) 項目を削除しました"
+            // ショートカットから実行するとパネルを見ていないので、何を消したかを言う
+            case .emptied(let count): "ゴミ箱の \(count) 項目を削除しました"
             case .alreadyEmpty: "ゴミ箱は空です"
             case .stillEmptying: "ゴミ箱を空にしています"
             case .failed: nil
@@ -97,7 +98,7 @@ enum TrashService {
 
     @Sendable private static func runFinderScript() -> Outcome {
         guard let script = NSAppleScript(source: scriptSource) else {
-            return .failed(Failure(number: nil, message: "AppleScript を用意できませんでした。"))
+            return .failed(Failure(number: nil, message: "AppleScript を用意できませんでした"))
         }
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
@@ -131,7 +132,8 @@ enum TrashService {
             alert.addButton(withTitle: "システム設定を開く")
             alert.addButton(withTitle: "閉じる")
         } else {
-            alert.informativeText = failure.message ?? "不明なエラーが発生しました。"
+            // Finder のエラー文は次にすることが分からないので、ログにだけ残す
+            alert.informativeText = "Finder でゴミ箱を開き、そこから空にしてください。"
             alert.addButton(withTitle: "閉じる")
         }
 
