@@ -29,6 +29,10 @@ targets:
       - path: Sources
     dependencies:
       - package: KeyboardShortcuts
+    entitlements:
+      path: Sources/fuda.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
     info:
       path: Sources/Info.plist
       properties:
@@ -40,6 +44,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: "© 2026 hidekingerz"
         NSPrincipalClass: NSApplication
+        NSAppleEventsUsageDescription: "ショートカットでゴミ箱を空にするために Finder を操作します。"
         CFBundleURLTypes:
           - CFBundleURLName: com.hidekingerz.fuda
             CFBundleURLSchemes: [fuda]

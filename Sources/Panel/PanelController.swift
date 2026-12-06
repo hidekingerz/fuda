@@ -30,6 +30,11 @@ final class PanelController {
 
         viewModel.onConfirm = { [weak self] entry, action in self?.confirm(entry, action: action) }
         viewModel.onDismiss = { [weak self] in self?.hide() }
+        // 失敗時のアラートがパネルの陰に隠れないよう、閉じてから実行する
+        viewModel.onRunAction = { [weak self] action in
+            self?.hide()
+            action.run()
+        }
 
         NotificationCenter.default.addObserver(
             forName: .historyDidChange, object: nil, queue: .main
@@ -127,9 +132,19 @@ final class PanelController {
         }
     }
 
+    /// 日本語入力などで変換中の文字があるか。あれば ⏎ や ↑↓ は変換の操作なので、パネルでは扱わない。
+    static func isComposingText(_ responder: NSResponder?) -> Bool {
+        (responder as? NSTextView)?.hasMarkedText() ?? false
+    }
+
     /// 処理したら true（イベントを飲み込む）。
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+        // 変換を確定する ⏎ で項目を確定（アクションなら実行）しないよう、入力メソッドに任せる
+        if Self.isComposingText(panel.firstResponder) {
+            return false
+        }
 
         if case .form = viewModel.mode {
             if event.keyCode == 53 { // esc
@@ -149,8 +164,11 @@ final class PanelController {
         case 125: // ↓
             viewModel.moveSelection(by: 1)
             return true
-        case 48 where flags.isEmpty || flags == .shift: // tab でモード切り替え
+        case 48 where flags.isEmpty: // tab で次のモードへ
             viewModel.toggleTab()
+            return true
+        case 48 where flags == .shift: // ⇧tab で前のモードへ
+            viewModel.previousTab()
             return true
         case 36, 76: // return / enter（⇧ でもう一方の動作）
             viewModel.confirmSelection(
@@ -174,6 +192,9 @@ final class PanelController {
                 return true
             case "2":
                 viewModel.tab = .snippets
+                return true
+            case "3":
+                viewModel.tab = .actions
                 return true
             default:
                 break

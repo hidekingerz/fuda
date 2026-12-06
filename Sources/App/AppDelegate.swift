@@ -41,6 +41,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyDown(for: .toggleSnippets) { [weak self] in
             self?.panel?.toggle(tab: .snippets)
         }
+        KeyboardShortcuts.onKeyDown(for: .toggleActions) { [weak self] in
+            self?.panel?.toggle(tab: .actions)
+        }
+        for action in QuickAction.allCases {
+            KeyboardShortcuts.onKeyDown(for: action.shortcutName) {
+                action.run()
+            }
+        }
 
         // MVP 1: 起動時に Accessibility 権限を確認し、未許可ならシステムのプロンプトを出す
         if !AccessibilityPermission.requestIfNeeded() {

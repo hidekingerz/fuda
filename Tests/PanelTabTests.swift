@@ -9,9 +9,16 @@ final class PanelTabTests: XCTestCase {
         XCTAssertEqual(PanelTab.resolve("snippets"), .snippets)
     }
 
-    func testOtherFlips() {
-        XCTAssertEqual(PanelTab.history.other, .snippets)
-        XCTAssertEqual(PanelTab.snippets.other, .history)
+    func testTabsCycleInOrder() {
+        XCTAssertEqual(PanelTab.allCases, [.history, .snippets, .actions])
+        XCTAssertEqual(PanelTab.history.next, .snippets)
+        XCTAssertEqual(PanelTab.snippets.next, .actions)
+        XCTAssertEqual(PanelTab.actions.next, .history)
+        for tab in PanelTab.allCases {
+            XCTAssertEqual(tab.next.previous, tab)
+        }
+        XCTAssertEqual(PanelTab.resolve("actions"), .actions)
+        XCTAssertTrue(PanelTab.actions.sortOrders.isEmpty)
     }
 
     func testSortIsResolvedPerTab() {
@@ -105,14 +112,83 @@ final class PanelViewModelTabTests: XCTestCase {
     func testOtherTabMatchCount() {
         viewModel.query = "hidekingerz"
         XCTAssertTrue(viewModel.results.isEmpty)
-        XCTAssertEqual(viewModel.otherTabMatchCount, 1)
+        XCTAssertEqual(viewModel.otherTabMatch?.tab, .snippets)
+        XCTAssertEqual(viewModel.otherTabMatch?.count, 1)
 
         viewModel.query = "sig"
         XCTAssertEqual(viewModel.results.count, 1)
-        XCTAssertEqual(viewModel.otherTabMatchCount, 1)
+        XCTAssertEqual(viewModel.otherTabMatch?.tab, .snippets)
+        XCTAssertEqual(viewModel.otherTabMatch?.count, 1)
 
         viewModel.query = ""
-        XCTAssertEqual(viewModel.otherTabMatchCount, 0)
+        XCTAssertNil(viewModel.otherTabMatch)
+    }
+
+    func testOtherTabMatchPrefersNextTab() throws {
+        // 履歴にもアクションにも一致する語。スニペットからは ⇥ でアクションが先に来る
+        try HistoryStore(context: container.mainContext).record("ゴミ箱のメモ")
+        viewModel.tab = .snippets
+        viewModel.reload()
+        viewModel.query = "ゴミ箱"
+        XCTAssertEqual(viewModel.otherTabMatch?.tab, .actions)
+        viewModel.tab = .actions
+        XCTAssertEqual(viewModel.otherTabMatch?.tab, .history)
+        XCTAssertEqual(viewModel.otherTabMatch?.count, 1)
+    }
+
+    func testActionsTabListsQuickActions() {
+        viewModel.tab = .actions
+        XCTAssertTrue(viewModel.results.isEmpty)
+        XCTAssertEqual(viewModel.actionResults, QuickAction.allCases)
+        XCTAssertEqual(viewModel.itemCount, QuickAction.allCases.count)
+        XCTAssertEqual(viewModel.selectedAction, .emptyTrash)
+    }
+
+    func testActionsTabIsNotRemembered() {
+        // ⌘⇧V → ⏎ のつもりでゴミ箱を空にしないよう、アクションモードでは開き直さない
+        viewModel.tab = .snippets
+        viewModel.tab = .actions
+        XCTAssertEqual(defaults.string(forKey: PanelTab.defaultsKey), "snippets")
+        let reopened = PanelViewModel(context: container.mainContext, defaults: defaults)
+        reopened.resetForShow()
+        XCTAssertEqual(reopened.tab, .snippets)
+    }
+
+    func testConfirmInActionsRunsAction() {
+        var ran: [QuickAction] = []
+        var confirmed = false
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.onConfirm = { _, _ in confirmed = true }
+        viewModel.tab = .actions
+        viewModel.confirmSelection(action: .paste)
+        XCTAssertEqual(ran, [.emptyTrash])
+        XCTAssertFalse(confirmed)
+    }
+
+    func testConfirmWithNoActionMatchDoesNothing() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+        viewModel.query = "存在しない"
+        XCTAssertTrue(viewModel.actionResults.isEmpty)
+        viewModel.confirmSelection()
+        XCTAssertTrue(ran.isEmpty)
+    }
+
+    func testSearchFiltersActionsByLabel() {
+        viewModel.tab = .actions
+        viewModel.query = "ゴミ箱"
+        XCTAssertEqual(viewModel.actionResults, [.emptyTrash])
+    }
+
+    func testTabKeysCycleBothWays() {
+        viewModel.toggleTab()
+        viewModel.toggleTab()
+        XCTAssertEqual(viewModel.tab, .actions)
+        viewModel.toggleTab()
+        XCTAssertEqual(viewModel.tab, .history)
+        viewModel.previousTab()
+        XCTAssertEqual(viewModel.tab, .actions)
     }
 
     func testShowWithTabOverridesRememberedTab() {
@@ -124,7 +200,7 @@ final class PanelViewModelTabTests: XCTestCase {
         viewModel.sortOrder = .mostUsed
         viewModel.toggleTab()
         viewModel.sortOrder = .title
-        viewModel.toggleTab()
+        viewModel.previousTab()
         XCTAssertEqual(viewModel.sortOrder, .mostUsed)
         XCTAssertEqual(defaults.string(forKey: PanelTab.snippets.sortDefaultsKey), "title")
     }
