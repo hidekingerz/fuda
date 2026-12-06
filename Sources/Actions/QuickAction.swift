@@ -15,6 +15,13 @@ enum QuickAction: String, CaseIterable, Identifiable {
         }
     }
 
+    /// パネルの一覧の 2 行目に出す説明。取り消せない操作なら、そのことが分かるように書く。
+    var detail: String {
+        switch self {
+        case .emptyTrash: "Finder のゴミ箱を確認なしで空にします"
+        }
+    }
+
     /// パネルの一覧に出す SF Symbols の名前。
     var symbolName: String {
         switch self {
