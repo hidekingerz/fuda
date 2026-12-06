@@ -116,7 +116,7 @@ final class PanelViewModel: ObservableObject {
             })
             applyFilter(resetSelection: false)
         } catch {
-            errorMessage = "読み込みに失敗しました: \(error.localizedDescription)"
+            report("一覧を読み込めませんでした。fuda を再起動してください", error)
         }
     }
 
@@ -202,7 +202,7 @@ final class PanelViewModel: ObservableObject {
 
     func confirm(_ entry: PanelEntry, action: ConfirmAction) {
         guard entry.isPastable else {
-            errorMessage = "ファイルが見つからないため\(action.label)できません"
+            errorMessage = "ファイルが見つからないため\(action.shortLabel)できません。移動または削除された可能性があります"
             return
         }
         onConfirm?(entry, action)
@@ -210,6 +210,16 @@ final class PanelViewModel: ObservableObject {
 
     func dismiss() {
         onDismiss?()
+    }
+
+    /// 失敗の続きに添える、次にすること。
+    static let retryAdvice = "もう一度お試しください。続くときは fuda を再起動してください"
+
+    /// 何ができなかったかと次にすることを画面に出し、システムのエラー文はログにだけ残す。
+    /// SwiftData のエラー文は英語のことがあり、読んでも次にすることが分からないため。
+    private func report(_ message: String, _ error: Error) {
+        NSLog("\(message): \(error)")
+        errorMessage = message
     }
 
     // MARK: - 履歴操作
@@ -223,7 +233,7 @@ final class PanelViewModel: ObservableObject {
             }
             reload()
         } catch {
-            errorMessage = "削除に失敗しました: \(error.localizedDescription)"
+            report("削除できませんでした。\(Self.retryAdvice)", error)
         }
     }
 
@@ -233,7 +243,7 @@ final class PanelViewModel: ObservableObject {
             try historyStore.togglePinned(item)
             reload()
         } catch {
-            errorMessage = "更新に失敗しました: \(error.localizedDescription)"
+            report("ピン留めを変更できませんでした。\(Self.retryAdvice)", error)
         }
     }
 
@@ -290,7 +300,7 @@ final class PanelViewModel: ObservableObject {
     func saveSnippet(editing snippet: Snippet?, title: String, content: String, keyword: String) {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty, !content.isEmpty else {
-            errorMessage = "タイトルと内容は必須です"
+            errorMessage = "タイトルと内容を入力してください"
             return
         }
         do {
@@ -309,7 +319,7 @@ final class PanelViewModel: ObservableObject {
                 selectedIndex = index
             }
         } catch {
-            errorMessage = "保存に失敗しました: \(error.localizedDescription)"
+            report("スニペットを保存できませんでした。\(Self.retryAdvice)", error)
         }
     }
 }
