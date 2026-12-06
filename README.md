@@ -83,6 +83,8 @@ open "fuda://panel?mode=snippets&q=sig"
 - `Tests` — ユニットテスト
 - `docs/superpowers/specs` — 設計メモ
 
+パネルの窓、HUD、設定ウィンドウ、文字サイズ、キーのヒントなどの共通部品は、tatami と共有するパッケージ [funpon](https://github.com/hidekingerz/funpon) から使います。見た目や操作の決まりも funpon の `design-system.md` にあります。
+
 データは `~/Library/Application Support/fuda/fuda.store` に保存されます。
 環境変数 `FUDA_STORE_PATH` で保存先を差し替えられます（デモやデバッグ用）。
 

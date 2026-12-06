@@ -11,6 +11,9 @@ packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: 2.2.0
+  Funpon:
+    url: https://github.com/hidekingerz/funpon.git
+    from: 0.2.0
 
 settings:
   base:
@@ -29,6 +32,7 @@ targets:
       - path: Sources
     dependencies:
       - package: KeyboardShortcuts
+      - package: Funpon
     entitlements:
       path: Sources/fuda.entitlements
       properties:

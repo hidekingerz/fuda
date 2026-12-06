@@ -113,7 +113,7 @@ enum TrashService {
     @MainActor
     private static func report(_ outcome: Outcome) {
         if let message = outcome.hudMessage {
-            HUD.shared.show(symbolName: "trash", message: message)
+            AppHUD.shared.show(message, symbolName: "trash")
             if outcome.playsSound {
                 NSSound(contentsOf: emptyTrashSoundURL, byReference: true)?.play()
             }

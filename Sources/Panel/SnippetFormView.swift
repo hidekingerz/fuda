@@ -1,3 +1,4 @@
+import Funpon
 import SwiftUI
 
 /// パネル内のスニペット登録・編集フォーム。
@@ -11,7 +12,7 @@ struct SnippetFormView: View {
     @State private var content: String
     @State private var keyword: String
     @FocusState private var titleFocused: Bool
-    @Environment(\.panelTextScale) private var scale
+    @Environment(\.funponTextScale) private var scale
 
     init(viewModel: PanelViewModel, editing: Snippet?, prefill: String? = nil) {
         self.viewModel = viewModel
