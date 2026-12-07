@@ -284,3 +284,94 @@ final class PanelErrorMessageTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 }
+
+/// 削除は確認せずに行い、パネルを閉じるまで ⌘Z で戻せる（#33）。
+@MainActor
+final class PanelUndoDeleteTests: XCTestCase {
+    private var container: ModelContainer!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+    private var viewModel: PanelViewModel!
+    private var notices: [String] = []
+
+    override func setUp() async throws {
+        container = try PersistenceController.inMemory()
+        suiteName = "fuda.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        let history = HistoryStore(context: container.mainContext)
+        try history.record("old", at: Date(timeIntervalSinceNow: -60))
+        try history.record("new", at: Date(timeIntervalSinceNow: -30))
+        _ = try SnippetStore(context: container.mainContext).create(title: "署名", content: "--", keyword: nil)
+        viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        notices = []
+        viewModel.onNotify = { [unowned self] message, _ in notices.append(message) }
+        viewModel.resetForShow(tab: .history)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    private func historyCount() throws -> Int {
+        try HistoryStore(context: container.mainContext).fetchAll().count
+    }
+
+    func testDeleteHidesAndUndoRestoresAndSelects() throws {
+        let entry = try XCTUnwrap(viewModel.results.first { $0.title == "new" })
+        viewModel.delete(entry)
+        XCTAssertEqual(viewModel.results.map(\.title), ["old"])
+        XCTAssertEqual(notices, ["履歴から削除しました（⌘Z で戻せます）"])
+
+        XCTAssertTrue(viewModel.undo())
+        XCTAssertEqual(viewModel.results.map(\.title), ["new", "old"])
+        XCTAssertEqual(viewModel.selectedEntry?.title, "new")
+        XCTAssertFalse(viewModel.undo())
+
+        viewModel.commitDeletions()
+        XCTAssertEqual(try historyCount(), 2)
+    }
+
+    func testRedoDeletesAgain() throws {
+        let entry = try XCTUnwrap(viewModel.results.first { $0.title == "new" })
+        viewModel.delete(entry)
+        XCTAssertTrue(viewModel.undo())
+        XCTAssertTrue(viewModel.redo())
+        XCTAssertEqual(viewModel.results.map(\.title), ["old"])
+    }
+
+    func testCommitOnCloseRemovesFromStoreAndClearsUndo() throws {
+        let entry = try XCTUnwrap(viewModel.results.first { $0.title == "new" })
+        viewModel.delete(entry)
+        XCTAssertEqual(try historyCount(), 2)
+        viewModel.commitDeletions()
+        XCTAssertEqual(try historyCount(), 1)
+        XCTAssertFalse(viewModel.undo())
+    }
+
+    func testCopiedAgainAfterDeleteIsKept() throws {
+        let entry = try XCTUnwrap(viewModel.results.first { $0.title == "old" })
+        viewModel.delete(entry, now: Date(timeIntervalSinceNow: -10))
+        try HistoryStore(context: container.mainContext).record("old")
+        viewModel.commitDeletions()
+        XCTAssertEqual(try historyCount(), 2)
+    }
+
+    func testUndoSnippetDeleteSwitchesBackToSnippets() throws {
+        viewModel.tab = .snippets
+        let entry = try XCTUnwrap(viewModel.results.first)
+        viewModel.delete(entry)
+        XCTAssertEqual(notices, ["スニペット「署名」を削除しました（⌘Z で戻せます）"])
+        viewModel.tab = .history
+        XCTAssertTrue(viewModel.undo())
+        XCTAssertEqual(viewModel.tab, .snippets)
+        XCTAssertEqual(viewModel.selectedEntry?.title, "署名")
+    }
+
+    func testReopeningCommitsDeletions() throws {
+        let entry = try XCTUnwrap(viewModel.results.first { $0.title == "new" })
+        viewModel.delete(entry)
+        viewModel.resetForShow()
+        XCTAssertEqual(viewModel.results.map(\.title), ["old"])
+        XCTAssertFalse(viewModel.undo())
+    }
+}

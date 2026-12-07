@@ -25,6 +25,7 @@ final class PanelController {
 
         viewModel.onConfirm = { [weak self] entry, action in self?.confirm(entry, action: action) }
         viewModel.onDismiss = { [weak self] in self?.hide() }
+        viewModel.onNotify = { message, symbolName in AppHUD.shared.show(message, symbolName: symbolName) }
         // 失敗時のアラートがパネルの陰に隠れないよう、閉じてから実行する
         viewModel.onRunAction = { [weak self] action in
             self?.hide()
@@ -75,10 +76,12 @@ final class PanelController {
         installKeyMonitor()
     }
 
+    /// 閉じたら削除を確定する（閉じたら取り消せない）。
     func hide() {
         shownAt = nil
         removeKeyMonitor()
         panel.orderOut(nil)
+        viewModel.commitDeletions()
     }
 
     /// キーを失ったら閉じる。ただし開いた直後なら、ほかのアプリの切り替えに巻き込まれたとみなして閉じない。
@@ -189,6 +192,9 @@ final class PanelController {
             case "e":
                 viewModel.beginEditSelectedSnippet()
                 return true
+            case "z":
+                // 取り消せる削除がなければ、検索欄の文字の取り消しに任せる
+                return viewModel.undo()
             case "1":
                 viewModel.tab = .history
                 return true
@@ -201,6 +207,9 @@ final class PanelController {
             default:
                 break
             }
+        }
+        if flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "z" {
+            return viewModel.redo()
         }
         if flags == .control, let chars = event.charactersIgnoringModifiers {
             switch chars {
