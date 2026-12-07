@@ -58,6 +58,9 @@ enum TrashService {
 
     @MainActor private static var isRunning = false
 
+    static let progressDelay: TimeInterval = 1
+    static let progressMessage = "ゴミ箱を空にしています…"
+
     /// Finder にゴミ箱を空にさせる。外付けディスクのゴミ箱も対象になる。
     /// 確認は出さない。実行中に押されたぶんは無視する。
     /// 結果は画面に短く表示し、失敗したときだけアラートで知らせる。
@@ -68,6 +71,12 @@ enum TrashService {
     ) {
         guard !isRunning else { return }
         isRunning = true
+        // Finder は中身が多いと空にし終えるまで時間がかかるので、1 秒を超えたら処理中の表示を出す（funpon の showProgress）
+        DispatchQueue.main.asyncAfter(deadline: .now() + progressDelay) {
+            MainActor.assumeIsolated {
+                if isRunning { AppHUD.shared.showProgress(progressMessage) }
+            }
+        }
         queue.async {
             let outcome = runner()
             Task { @MainActor in
@@ -121,6 +130,8 @@ enum TrashService {
             return
         }
         guard case .failed(let failure) = outcome else { return }
+        // 処理中の表示が出ていたら消してから、アラートを出す
+        AppHUD.shared.hide()
         NSLog("ゴミ箱を空にできませんでした: \(failure)")
 
         let notPermitted = failure.number == notPermittedErrorNumber
