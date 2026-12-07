@@ -128,7 +128,7 @@ final class PanelViewModel: ObservableObject {
             })
             applyFilter(resetSelection: false)
         } catch {
-            report("一覧を読み込めませんでした。fuda を再起動してください", error)
+            report("一覧を読み込めませんでした。fuda を再起動してください。", error)
         }
     }
 
@@ -217,7 +217,7 @@ final class PanelViewModel: ObservableObject {
 
     func confirm(_ entry: PanelEntry, action: ConfirmAction) {
         guard entry.isPastable else {
-            errorMessage = "ファイルが見つからないため\(action.shortLabel)できません。移動または削除された可能性があります"
+            errorMessage = "ファイルが見つからないため\(action.shortLabel)できません。移動または削除された可能性があります。"
             return
         }
         onConfirm?(entry, action)
@@ -228,7 +228,7 @@ final class PanelViewModel: ObservableObject {
     }
 
     /// 失敗の続きに添える、次にすること。
-    static let retryAdvice = "もう一度お試しください。続くときは fuda を再起動してください"
+    static let retryAdvice = "もう一度お試しください。続くときは fuda を再起動してください。"
 
     /// 何ができなかったかと次にすることを画面に出し、システムのエラー文はログにだけ残す。
     /// SwiftData のエラー文は英語のことがあり、読んでも次にすることが分からないため。
@@ -305,7 +305,7 @@ final class PanelViewModel: ObservableObject {
             }
         }
         if failed {
-            onNotify?("削除できませんでした。もう一度お試しください", "xmark.circle")
+            onNotify?("削除できませんでした。もう一度お試しください。", "xmark.circle")
         }
     }
 

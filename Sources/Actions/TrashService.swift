@@ -128,12 +128,12 @@ enum TrashService {
         alert.alertStyle = .warning
         alert.messageText = "ゴミ箱を空にできませんでした"
         if notPermitted {
-            alert.informativeText = "システム設定 > プライバシーとセキュリティ > オートメーション で、fuda に Finder の操作を許可してください。"
+            alert.informativeText = "システム設定 > プライバシーとセキュリティ > オートメーション で、fuda に Finder の操作を許可してください"
             alert.addButton(withTitle: "システム設定を開く")
             alert.addButton(withTitle: "閉じる")
         } else {
             // Finder のエラー文は次にすることが分からないので、ログにだけ残す
-            alert.informativeText = "Finder でゴミ箱を開き、そこから空にしてください。"
+            alert.informativeText = "Finder でゴミ箱を開き、そこから空にしてください"
             alert.addButton(withTitle: "閉じる")
         }
 

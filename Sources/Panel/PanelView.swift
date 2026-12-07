@@ -173,28 +173,22 @@ struct PanelView: View {
         }
     }
 
+    /// 検索で見つからないときと、初めて使うときで書き分ける（funpon の「空の状態」）。
+    /// アクションは常にあるので、空になるのは検索で一致しないときだけ。
+    @ViewBuilder
     private var emptyState: some View {
-        VStack(spacing: 6) {
-            Spacer()
-            Image(systemName: emptyIcon)
-                .font(.system(size: 28 * scale))
-                .foregroundStyle(.tertiary)
-            Text(emptyMessage)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Spacer()
+        if !viewModel.query.isEmpty || viewModel.tab == .actions {
+            EmptyState.noMatches
+        } else {
+            EmptyState(symbolName: emptyIcon, message: emptyMessage)
         }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity)
     }
 
     private var emptyMessage: String {
-        if !viewModel.query.isEmpty { return "一致する項目がありません" }
         switch viewModel.tab {
-        case .history: return "コピーした内容がここに並びます"
-        case .snippets: return "よく使う文を登録しておくと、すぐ貼り付けられます。⌘N で追加"
-        // アクションは常にあるので、空になるのは検索で一致しないときだけ
-        case .actions: return "一致する項目がありません"
+        case .history: "コピーした内容がここに並びます"
+        case .snippets: "よく使う文を登録しておくと、すぐ貼り付けられます。⌘N で追加できます。"
+        case .actions: ""
         }
     }
 
