@@ -16,6 +16,8 @@ final class PanelController {
     /// 開いてからこの秒数のうちにキーを失ったら、利用者の操作ではなく、ほかのアプリの切り替えとみなす。
     static let reclaimKeyGrace: TimeInterval = 0.5
 
+    static let copiedMessage = "コピーしました"
+
     init(context: ModelContext) {
         viewModel = PanelViewModel(context: context)
 
@@ -112,7 +114,9 @@ final class PanelController {
         hide()
         switch action {
         case .copyOnly:
+            // 貼り付けと違って結果が画面に見えないので、HUD で知らせる（funpon の HUD の「いつ出すか」）
             PasteService.copyToPasteboard(entry)
+            AppHUD.shared.show(Self.copiedMessage, symbolName: "doc.on.doc")
         case .paste:
             if PasteService.paste(entry, into: target) {
                 viewModel.recordPaste(of: entry, to: target?.bundleIdentifier)
