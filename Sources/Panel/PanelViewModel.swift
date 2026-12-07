@@ -38,6 +38,10 @@ final class PanelViewModel: ObservableObject {
     @Published private(set) var keywordMatches: Set<PanelEntry.ID> = []
     @Published var selectedIndex: Int = 0
     @Published var mode: Mode = .list
+    /// スニペットのフォームで、開いたときから内容が変わっているか。フォームが知らせる。
+    @Published var formIsDirty = false
+    /// 「変更を破棄しますか？」を出しているか。
+    @Published var confirmingDiscard = false
     /// パネルに 1 行で出すエラー。起こした操作の文脈でだけ出し、選択・タブ・検索文字・フォームの開閉で消す。
     @Published var errorMessage: String?
     @Published private(set) var historySort: PanelSortOrder
@@ -138,6 +142,8 @@ final class PanelViewModel: ObservableObject {
         query = ""
         if let tab { self.tab = tab }
         mode = .list
+        formIsDirty = false
+        confirmingDiscard = false
         errorMessage = nil
         reload()
         selectedIndex = 0
@@ -386,12 +392,25 @@ final class PanelViewModel: ObservableObject {
     /// 一覧で出ていたエラーをフォームへ持ち込まない。
     private func openForm(_ form: Mode) {
         errorMessage = nil
+        formIsDirty = false
+        confirmingDiscard = false
         mode = form
     }
 
-    /// フォームのエラーを一覧へ持ち帰らない。
+    /// esc とキャンセル。変更があれば「変更を破棄しますか？」を出し、なければすぐ閉じる（#34）。
+    func requestCancelForm() {
+        if formIsDirty {
+            confirmingDiscard = true
+        } else {
+            cancelForm()
+        }
+    }
+
+    /// 確かめずにフォームを閉じる。フォームのエラーを一覧へ持ち帰らない。
     func cancelForm() {
         errorMessage = nil
+        formIsDirty = false
+        confirmingDiscard = false
         mode = .list
     }
 
@@ -410,6 +429,7 @@ final class PanelViewModel: ObservableObject {
                 saved = try snippetStore.create(title: trimmedTitle, content: content, keyword: keyword)
             }
             errorMessage = nil
+            formIsDirty = false
             mode = .list
             reload()
             // 保存したスニペットを選択状態にする

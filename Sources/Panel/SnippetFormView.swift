@@ -68,7 +68,7 @@ struct SnippetFormView: View {
                     }
                 }
                 Spacer()
-                Button("キャンセル") { viewModel.cancelForm() }
+                Button("キャンセル") { viewModel.requestCancelForm() }
                     .keyboardShortcut(.cancelAction)
                 Button("保存") {
                     viewModel.saveSnippet(editing: editing, title: title, content: content, keyword: keyword)
@@ -79,6 +79,24 @@ struct SnippetFormView: View {
         }
         .padding(14)
         .onAppear { titleFocused = true }
+        .onChange(of: [title, content, keyword]) { _, values in
+            viewModel.formIsDirty = values != initialValues
+        }
+        .confirmationDialog("変更を破棄しますか？", isPresented: $viewModel.confirmingDiscard) {
+            Button("破棄", role: .destructive) { viewModel.cancelForm() }
+            Button("編集を続ける", role: .cancel) {}
+        } message: {
+            Text("このスニペットに書いた内容は保存されません。")
+        }
+    }
+
+    /// 開いたときの内容。これと違えば変更ありとみなす。
+    private var initialValues: [String] {
+        [
+            editing?.title ?? prefill.map { String($0.firstLine.prefix(40)) } ?? "",
+            editing?.content ?? prefill ?? "",
+            editing?.keyword ?? "",
+        ]
     }
 
     private func fieldLabel(_ text: String) -> some View {

@@ -91,6 +91,8 @@ final class PanelController {
     /// そのときは前面に来たアプリを貼り付け先にして、キーを取り戻す。
     private func panelDidResignKey() {
         guard panel.isVisible else { return }
+        // 「変更を破棄しますか？」のシートがキーを取っただけなら閉じない
+        if panel.attachedSheet != nil { return }
         guard Self.shouldReclaimKey(shownAt: shownAt, now: Date()) else {
             hide()
             return
@@ -156,8 +158,8 @@ final class PanelController {
         }
 
         if case .form = viewModel.mode {
-            if event.keyCode == 53 { // esc
-                viewModel.cancelForm()
+            if event.keyCode == 53 { // esc。変更があれば確かめてから閉じる
+                viewModel.requestCancelForm()
                 return true
             }
             return false

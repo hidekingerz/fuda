@@ -431,3 +431,50 @@ final class PanelRowKeyTests: XCTestCase {
         XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: "text"))
     }
 }
+
+/// スニペットの編集中の esc は、変更があるときだけ確かめる（#34）。
+@MainActor
+final class PanelDiscardFormTests: XCTestCase {
+    private var container: ModelContainer!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+    private var viewModel: PanelViewModel!
+
+    override func setUp() async throws {
+        container = try PersistenceController.inMemory()
+        suiteName = "fuda.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        viewModel.resetForShow()
+        viewModel.beginNewSnippet()
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    func testCancelWithoutChangesClosesRightAway() {
+        viewModel.requestCancelForm()
+        XCTAssertEqual(viewModel.mode, .list)
+        XCTAssertFalse(viewModel.confirmingDiscard)
+    }
+
+    func testCancelWithChangesAsksFirst() {
+        viewModel.formIsDirty = true
+        viewModel.requestCancelForm()
+        XCTAssertTrue(viewModel.confirmingDiscard)
+        XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: nil))
+
+        viewModel.cancelForm()
+        XCTAssertEqual(viewModel.mode, .list)
+        XCTAssertFalse(viewModel.formIsDirty)
+        XCTAssertFalse(viewModel.confirmingDiscard)
+    }
+
+    func testOpeningFormAgainStartsClean() {
+        viewModel.formIsDirty = true
+        viewModel.cancelForm()
+        viewModel.beginNewSnippet()
+        XCTAssertFalse(viewModel.formIsDirty)
+    }
+}
