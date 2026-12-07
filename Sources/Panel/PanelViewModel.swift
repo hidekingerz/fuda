@@ -51,6 +51,11 @@ final class PanelViewModel: ObservableObject {
     var onRunAction: ((QuickAction) -> Void)?
     /// Esc で閉じるときに呼ばれる。
     var onDismiss: (() -> Void)?
+    /// 結果を HUD で知らせるときに呼ばれる。文言と SF Symbol の名前を渡す。
+    var onNotify: ((String, String) -> Void)?
+
+    /// パネルの中の取り消し。パネルを閉じたら空にする（閉じたら取り消せない）。
+    let undoManager = UndoManager()
 
     private let historyStore: HistoryStore
     private let snippetStore: SnippetStore
@@ -58,6 +63,13 @@ final class PanelViewModel: ObservableObject {
     private let defaults: UserDefaults
     private var historyEntries: [PanelEntry] = []
     private var snippetEntries: [PanelEntry] = []
+
+    /// 削除したが、まだストアからは消していない項目。⌘Z で戻せるよう、パネルを閉じるまで消すのを待つ。
+    private struct PendingDeletion {
+        let entry: PanelEntry
+        let deletedAt: Date
+    }
+    private var pendingDeletions: [PanelEntry.ID: PendingDeletion] = [:]
 
     init(context: ModelContext, defaults: UserDefaults = .standard) {
         self.historyStore = HistoryStore(context: context)
@@ -122,6 +134,7 @@ final class PanelViewModel: ObservableObject {
 
     /// パネルを開く直前に呼ぶ。tab を渡すとそのモードで開き、省略すると前回のモードのまま。
     func resetForShow(tab: PanelTab? = nil) {
+        commitDeletions()
         query = ""
         if let tab { self.tab = tab }
         mode = .list
@@ -131,11 +144,13 @@ final class PanelViewModel: ObservableObject {
     }
 
     private func entries(for tab: PanelTab) -> [PanelEntry] {
-        switch tab {
+        let entries: [PanelEntry] = switch tab {
         case .history: historyEntries
         case .snippets: snippetEntries
         case .actions: []
         }
+        guard !pendingDeletions.isEmpty else { return entries }
+        return entries.filter { pendingDeletions[$0.id] == nil }
     }
 
     private func filteredActions() -> [QuickAction] {
@@ -224,16 +239,73 @@ final class PanelViewModel: ObservableObject {
 
     // MARK: - 履歴操作
 
-    func delete(_ entry: PanelEntry) {
-        do {
-            try pasteEventStore.delete(for: entry.id)
-            switch entry {
-            case .history(let item): try historyStore.delete(item)
-            case .snippet(let snippet): try snippetStore.delete(snippet)
+    /// 確認を出さずに一覧から消し、⌘Z で戻せるようにする。ストアから消すのはパネルを閉じるとき。
+    func delete(_ entry: PanelEntry, now: Date = .now) {
+        pendingDeletions[entry.id] = PendingDeletion(entry: entry, deletedAt: now)
+        undoManager.registerUndo(withTarget: self) { $0.restore(entry) }
+        undoManager.setActionName(entry.isSnippet ? "スニペットの削除" : "履歴の削除")
+        applyFilter(resetSelection: false)
+        onNotify?(Self.deletedMessage(for: entry), "trash")
+    }
+
+    static func deletedMessage(for entry: PanelEntry) -> String {
+        switch entry {
+        case .history: "履歴から削除しました（⌘Z で戻せます）"
+        case .snippet(let snippet): "スニペット「\(snippet.title)」を削除しました（⌘Z で戻せます）"
+        }
+    }
+
+    /// 削除を取り消す。戻した項目のタブへ移り、その行を選ぶ。やり直し（⌘⇧Z）で、もう一度消せる。
+    private func restore(_ entry: PanelEntry) {
+        pendingDeletions[entry.id] = nil
+        undoManager.registerUndo(withTarget: self) { $0.delete(entry) }
+        let entryTab: PanelTab = entry.isSnippet ? .snippets : .history
+        if tab != entryTab { tab = entryTab }
+        applyFilter(resetSelection: false)
+        if let index = results.firstIndex(where: { $0.id == entry.id }) {
+            selectedIndex = index
+        }
+    }
+
+    /// 取り消せるものがあれば取り消して true。なければ false（検索欄の文字の取り消しに任せる）。
+    func undo() -> Bool {
+        guard undoManager.canUndo else { return false }
+        undoManager.undo()
+        return true
+    }
+
+    func redo() -> Bool {
+        guard undoManager.canRedo else { return false }
+        undoManager.redo()
+        return true
+    }
+
+    /// 削除を確定してストアから消す。パネルを閉じるときに呼ぶ。以後は取り消せない。
+    func commitDeletions() {
+        undoManager.removeAllActions()
+        let pending = pendingDeletions.values
+        pendingDeletions = [:]
+        var failed = false
+        for deletion in pending {
+            do {
+                switch deletion.entry {
+                case .history(let item):
+                    // 上限で消えていたら何もしない。消したあとに同じ内容をコピーし直していたら、新しい履歴として残す。
+                    guard !item.isDeleted, item.createdAt <= deletion.deletedAt else { continue }
+                    try pasteEventStore.delete(for: deletion.entry.id)
+                    try historyStore.delete(item)
+                case .snippet(let snippet):
+                    guard !snippet.isDeleted else { continue }
+                    try pasteEventStore.delete(for: deletion.entry.id)
+                    try snippetStore.delete(snippet)
+                }
+            } catch {
+                NSLog("削除の確定に失敗: \(error)")
+                failed = true
             }
-            reload()
-        } catch {
-            report("削除できませんでした。\(Self.retryAdvice)", error)
+        }
+        if failed {
+            onNotify?("削除できませんでした。もう一度お試しください", "xmark.circle")
         }
     }
 

@@ -74,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // 開いたまま終了しても、パネルで消したものを確定する
+        panel?.hide()
         monitor?.stop()
     }
 }
