@@ -134,7 +134,7 @@ struct PanelView: View {
             if viewModel.results.isEmpty {
                 emptyState
             } else {
-                resultList(doubleClickToConfirm: false) { index, entry in
+                resultList { index, entry in
                     HistoryRow(
                         entry: entry,
                         isSelected: index == viewModel.selectedIndex,
@@ -148,7 +148,7 @@ struct PanelView: View {
                     if viewModel.results.isEmpty {
                         emptyState
                     } else {
-                        resultList(doubleClickToConfirm: true) { index, entry in
+                        resultList { index, entry in
                             SnippetRow(
                                 entry: entry,
                                 isSelected: index == viewModel.selectedIndex,
@@ -233,9 +233,9 @@ struct PanelView: View {
         }
     }
 
-    /// スニペットはプレビューを見て選ぶので、クリックで選択、ダブルクリックで確定にする。
+    /// どのタブもクリックで選択、ダブルクリックで確定にそろえる（funpon の「一覧の行」、#36）。
+    /// 履歴だけクリックで確定すると、スニペットに慣れた手で選ぶつもりが確定になるため。
     private func resultList<Row: View>(
-        doubleClickToConfirm: Bool,
         @ViewBuilder row: @escaping (Int, PanelEntry) -> Row
     ) -> some View {
         ScrollViewReader { proxy in
@@ -245,7 +245,7 @@ struct PanelView: View {
                         row(index, entry)
                             .id(entry.id)
                             .contentShape(Rectangle())
-                            .onTapGesture(count: doubleClickToConfirm ? 2 : 1) {
+                            .onTapGesture(count: 2) {
                                 viewModel.selectedIndex = index
                                 viewModel.confirmSelection()
                             }
