@@ -375,3 +375,59 @@ final class PanelUndoDeleteTests: XCTestCase {
         XCTAssertFalse(viewModel.undo())
     }
 }
+
+/// 選択中の項目へのキー操作（#35）。
+@MainActor
+final class PanelRowKeyTests: XCTestCase {
+    private var container: ModelContainer!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+    private var viewModel: PanelViewModel!
+
+    override func setUp() async throws {
+        container = try PersistenceController.inMemory()
+        suiteName = "fuda.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        let history = HistoryStore(context: container.mainContext)
+        try history.record("/tmp/a.txt", type: .file, at: Date(timeIntervalSinceNow: -60))
+        try history.record("text", at: Date(timeIntervalSinceNow: -30))
+        _ = try SnippetStore(context: container.mainContext).create(title: "署名", content: "--", keyword: nil)
+        viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        viewModel.resetForShow(tab: .history)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    func testDeleteSelectedIsUndoable() {
+        XCTAssertEqual(viewModel.selectedEntry?.title, "text")
+        XCTAssertTrue(viewModel.deleteSelected())
+        XCTAssertEqual(viewModel.results.count, 1)
+        XCTAssertTrue(viewModel.undo())
+        XCTAssertEqual(viewModel.results.count, 2)
+    }
+
+    func testDeleteSelectedDoesNothingInActions() {
+        viewModel.tab = .actions
+        XCTAssertFalse(viewModel.deleteSelected())
+    }
+
+    func testTogglePinnedSelectedOnlyInHistory() {
+        XCTAssertTrue(viewModel.togglePinnedSelected())
+        XCTAssertEqual(viewModel.results.first?.isPinned, true)
+        viewModel.tab = .snippets
+        XCTAssertFalse(viewModel.togglePinnedSelected())
+    }
+
+    func testBeginSnippetFromSelectedOnlyForText() {
+        viewModel.moveSelection(by: 1)
+        XCTAssertTrue(viewModel.selectedEntry?.isFile ?? false)
+        XCTAssertFalse(viewModel.beginSnippetFromSelected())
+        XCTAssertEqual(viewModel.mode, .list)
+
+        viewModel.moveSelection(by: -1)
+        XCTAssertTrue(viewModel.beginSnippetFromSelected())
+        XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: "text"))
+    }
+}

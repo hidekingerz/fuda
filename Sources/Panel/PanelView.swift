@@ -273,12 +273,17 @@ struct PanelView: View {
         case .history(let item):
             if item.type == .text {
                 Button("スニペットにする") { viewModel.beginSnippet(from: entry) }
+                    .keyboardShortcut("s", modifiers: .command)
             }
             Button(entry.isPinned ? "ピンを外す" : "ピン留め") { viewModel.togglePinned(entry) }
+                .keyboardShortcut("p", modifiers: .command)
             Button("削除", role: .destructive) { viewModel.delete(entry) }
+                .keyboardShortcut(.delete, modifiers: .command)
         case .snippet(let snippet):
             Button("編集") { viewModel.beginEdit(snippet) }
+                .keyboardShortcut("e", modifiers: .command)
             Button("削除", role: .destructive) { viewModel.delete(entry) }
+                .keyboardShortcut(.delete, modifiers: .command)
         }
     }
 

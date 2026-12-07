@@ -179,6 +179,8 @@ final class PanelController {
         case 48 where flags == .shift: // ⇧tab で前のモードへ
             viewModel.previousTab()
             return true
+        case 51 where flags == .command: // ⌘⌫ で削除（⌘Z で戻せる）
+            return viewModel.deleteSelected()
         case 36, 76: // return / enter（⇧ でもう一方の動作）
             viewModel.confirmSelection(
                 action: ConfirmAction.action(enterAction: .current, shift: flags.contains(.shift))
@@ -196,6 +198,10 @@ final class PanelController {
             case "e":
                 viewModel.beginEditSelectedSnippet()
                 return true
+            case "p":
+                return viewModel.togglePinnedSelected()
+            case "s":
+                return viewModel.beginSnippetFromSelected()
             case "z":
                 // 取り消せる削除がなければ、検索欄の文字の取り消しに任せる
                 return viewModel.undo()

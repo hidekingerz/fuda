@@ -239,6 +239,32 @@ final class PanelViewModel: ObservableObject {
 
     // MARK: - 履歴操作
 
+    // MARK: - 選択中の項目へのキー操作（⌘⌫、⌘P、⌘S）
+
+    /// ⌘⌫。選択中の履歴かスニペットを消す（⌘Z で戻せる）。消したら true。
+    @discardableResult
+    func deleteSelected() -> Bool {
+        guard tab != .actions, let entry = selectedEntry else { return false }
+        delete(entry)
+        return true
+    }
+
+    /// ⌘P。選択中の履歴をピン留めする、またはピンを外す。
+    @discardableResult
+    func togglePinnedSelected() -> Bool {
+        guard tab == .history, let entry = selectedEntry else { return false }
+        togglePinned(entry)
+        return true
+    }
+
+    /// ⌘S。選択中のテキストの履歴からスニペットのフォームを開く。
+    @discardableResult
+    func beginSnippetFromSelected() -> Bool {
+        guard tab == .history, let entry = selectedEntry, entry.historyItem?.type == .text else { return false }
+        beginSnippet(from: entry)
+        return true
+    }
+
     /// 確認を出さずに一覧から消し、⌘Z で戻せるようにする。ストアから消すのはパネルを閉じるとき。
     func delete(_ entry: PanelEntry, now: Date = .now) {
         pendingDeletions[entry.id] = PendingDeletion(entry: entry, deletedAt: now)
