@@ -13,7 +13,7 @@ packages:
     from: 2.2.0
   Funpon:
     url: https://github.com/hidekingerz/funpon.git
-    from: 0.3.2
+    from: 0.3.3
 
 settings:
   base:
