@@ -8,6 +8,8 @@ final class QuickActionTests: XCTestCase {
         }
         XCTAssertEqual(QuickAction.emptyTrash.label, "ゴミ箱を空にする")
         XCTAssertEqual(QuickAction.emptyTrash.symbolName, "trash")
+        XCTAssertEqual(QuickAction.screenshot.label, "スクリーンショットを撮る")
+        XCTAssertEqual(QuickAction.screenRecording.label, "画面を収録する")
     }
 
     func testEveryActionHasDetail() {
@@ -21,6 +23,8 @@ final class QuickActionTests: XCTestCase {
         let names = QuickAction.allCases.map(\.shortcutName.rawValue)
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertEqual(QuickAction.emptyTrash.shortcutName.rawValue, "quickAction.emptyTrash")
+        XCTAssertEqual(QuickAction.screenshot.shortcutName.rawValue, "quickAction.screenshot")
+        XCTAssertEqual(QuickAction.screenRecording.shortcutName.rawValue, "quickAction.screenRecording")
     }
 
     func testNoDefaultShortcut() {

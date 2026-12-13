@@ -5,6 +5,10 @@ import KeyboardShortcuts
 enum QuickAction: String, CaseIterable, Identifiable {
     /// Finder のゴミ箱を空にする。
     case emptyTrash
+    /// ⌘⇧5 のツールバーを、画像を撮るモードで開く。
+    case screenshot
+    /// ⌘⇧5 のツールバーを、動画を撮るモードで開く。
+    case screenRecording
 
     var id: String { rawValue }
 
@@ -12,6 +16,8 @@ enum QuickAction: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .emptyTrash: "ゴミ箱を空にする"
+        case .screenshot: "スクリーンショットを撮る"
+        case .screenRecording: "画面を収録する"
         }
     }
 
@@ -19,6 +25,8 @@ enum QuickAction: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .emptyTrash: "Finder のゴミ箱を確認なしで空にします"
+        case .screenshot: "範囲やウインドウを選んで、画像を保存します"
+        case .screenRecording: "範囲を選んで動画を撮ります。メニューバーの停止ボタンで止めます。"
         }
     }
 
@@ -26,6 +34,8 @@ enum QuickAction: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .emptyTrash: "trash"
+        case .screenshot: "camera.viewfinder"
+        case .screenRecording: "record.circle"
         }
     }
 
@@ -38,6 +48,8 @@ enum QuickAction: String, CaseIterable, Identifiable {
     func run() {
         switch self {
         case .emptyTrash: TrashService.empty()
+        case .screenshot: ScreenCaptureService.start(.image)
+        case .screenRecording: ScreenCaptureService.start(.video)
         }
     }
 }
