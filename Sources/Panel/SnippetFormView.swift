@@ -20,7 +20,7 @@ struct SnippetFormView: View {
         self.prefill = prefill
         _title = State(initialValue: editing?.title ?? prefill.map { String($0.firstLine.prefix(40)) } ?? "")
         _content = State(initialValue: editing?.content ?? prefill ?? "")
-        _keyword = State(initialValue: editing?.keyword ?? "")
+        _keyword = State(initialValue: Self.initialKeyword(editing))
     }
 
     var body: some View {
@@ -39,7 +39,7 @@ struct SnippetFormView: View {
                 }
                 GridRow {
                     fieldLabel("キーワード")
-                    TextField("キーワード", text: $keyword, prompt: Text("任意"))
+                    TextField("キーワード", text: $keyword, prompt: Text("任意（カンマで区切ると複数）"))
                         .font(.system(size: 13 * scale))
                         .textFieldStyle(.roundedBorder)
                 }
@@ -95,8 +95,14 @@ struct SnippetFormView: View {
         [
             editing?.title ?? prefill.map { String($0.firstLine.prefix(40)) } ?? "",
             editing?.content ?? prefill ?? "",
-            editing?.keyword ?? "",
+            Self.initialKeyword(editing),
         ]
+    }
+
+    /// キーワード欄の初期値。整えた形（`gist, json`）で出す。
+    /// 変更の判定にも同じ値を使う。整える前の古い値を開いただけで「変更あり」にならないように。
+    private static func initialKeyword(_ editing: Snippet?) -> String {
+        SnippetKeywords.normalized(editing?.keyword) ?? ""
     }
 
     private func fieldLabel(_ text: String) -> some View {

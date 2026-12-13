@@ -152,7 +152,7 @@ struct PanelView: View {
                             SnippetRow(
                                 entry: entry,
                                 isSelected: index == viewModel.selectedIndex,
-                                isKeywordMatch: PanelSearch.matchesKeyword(entry.keywords, query: viewModel.query)
+                                query: viewModel.query
                             )
                         }
                     }
@@ -466,16 +466,28 @@ private struct SnippetRow: View {
     @Environment(\.funponTextScale) private var scale
     let entry: PanelEntry
     let isSelected: Bool
-    let isKeywordMatch: Bool
+    /// 検索語。一致したキーワードのバッジを目立たせる。
+    let query: String
 
     var body: some View {
+        let badges = SnippetKeywords.badges(entry.keywords, query: query)
         HStack(spacing: 6) {
             Text(entry.title)
                 .lineLimit(1)
                 .font(.system(size: 13 * scale, weight: .semibold))
+                // キーワードが長くても、タイトルが先に縮まないようにする
+                .layoutPriority(1)
             Spacer(minLength: 4)
-            if let keyword = entry.keywords.first {
-                KeywordBadge(keyword: keyword, isSelected: isSelected, isMatch: isKeywordMatch)
+            HStack(spacing: 4) {
+                ForEach(badges.shown, id: \.self) { keyword in
+                    KeywordBadge(text: keyword, isSelected: isSelected, isMatch: keyword == badges.matched)
+                        .help(keyword == badges.matched ? "キーワードが一致" : "キーワード")
+                }
+                if badges.hiddenCount > 0 {
+                    KeywordBadge(text: "+\(badges.hiddenCount)", isSelected: isSelected, isMatch: false)
+                        .help("ほかに \(badges.hiddenCount) 個のキーワード")
+                        .accessibilityLabel("ほかに \(badges.hiddenCount) 個のキーワード")
+                }
             }
         }
         .foregroundStyle(isSelected ? .white : .primary)
@@ -485,18 +497,18 @@ private struct SnippetRow: View {
 
 private struct KeywordBadge: View {
     @Environment(\.funponTextScale) private var scale
-    let keyword: String
+    /// キーワード、または出さなかった数（「+2」）。
+    let text: String
     let isSelected: Bool
     let isMatch: Bool
 
     var body: some View {
-        Text(keyword)
+        Text(text)
             .font(.system(size: 10 * scale, weight: isMatch ? .semibold : .regular))
             .lineLimit(1)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(Capsule().fill(background))
-            .help(isMatch ? "キーワードが一致" : "キーワード")
     }
 
     private var background: Color {
@@ -518,8 +530,8 @@ private struct SnippetPreview: View {
                     .font(.system(size: 15 * scale, weight: .semibold))
                     .lineLimit(2)
                 HStack(spacing: 10) {
-                    if let keyword = snippet.keyword {
-                        Label(keyword, systemImage: "character.cursor.ibeam")
+                    if !snippet.keywords.isEmpty {
+                        Label(snippet.keywords.joined(separator: ", "), systemImage: "character.cursor.ibeam")
                     }
                     Text("更新 \(RelativeTime.shortDate(snippet.updatedAt))")
                     if usageCount > 0 {

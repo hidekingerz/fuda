@@ -46,6 +46,35 @@ final class SnippetKeywordsTests: XCTestCase {
         XCTAssertNil(SnippetKeywords.matched([], query: "gist"))
     }
 
+    // MARK: - 一覧の行に出すバッジ
+
+    func testBadgesShowAllWhenFew() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["gist", "json"], query: "json"),
+            .init(shown: ["gist", "json"], hiddenCount: 0, matched: "json")
+        )
+        XCTAssertEqual(
+            SnippetKeywords.badges([], query: "json"),
+            .init(shown: [], hiddenCount: 0, matched: nil)
+        )
+    }
+
+    /// 行が溢れないように、3 つまで出して、残りは数で出す。
+    func testBadgesAreLimitedToThree() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["a", "b", "c", "d", "e"], query: ""),
+            .init(shown: ["a", "b", "c"], hiddenCount: 2, matched: nil)
+        )
+    }
+
+    /// 一致したキーワードが 4 つ目以降にあっても、先頭に上がった理由が見えるように出す。
+    func testMatchedKeywordIsShownEvenIfBeyondLimit() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["a", "b", "c", "d", "e"], query: "E"),
+            .init(shown: ["a", "b", "e"], hiddenCount: 2, matched: "e")
+        )
+    }
+
     /// 整える前の値（保存し直していないもの）も、読むときに分ける。
     func testOldUnnormalizedValueReadsAsKeywords() {
         XCTAssertEqual(Snippet(title: "署名", content: "--", keyword: "sig,署名").keywords, ["sig", "署名"])

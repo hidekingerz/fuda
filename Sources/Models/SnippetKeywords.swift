@@ -40,6 +40,27 @@ enum SnippetKeywords {
         return keywords.first { isSame($0, query) }
     }
 
+    /// 一覧の行に出すバッジ。
+    struct Badges: Equatable {
+        /// 出すキーワード。
+        let shown: [String]
+        /// 出さなかった数。0 より大きければ「+2」のように出す。
+        let hiddenCount: Int
+        /// 検索語と一致したキーワード。`shown` の中にある。
+        let matched: String?
+    }
+
+    /// 行が溢れないように、先頭から limit 個だけ出す。検索語と一致したキーワードがその外にあるときは、
+    /// 最後の 1 つをそれに置き換える（先頭に上がった理由が見えるように）。
+    static func badges(_ keywords: [String], query: String, limit: Int = 3) -> Badges {
+        let matched = matched(keywords, query: query)
+        var shown = Array(keywords.prefix(limit))
+        if let matched, !shown.isEmpty, !shown.contains(matched) {
+            shown[shown.count - 1] = matched
+        }
+        return Badges(shown: shown, hiddenCount: keywords.count - shown.count, matched: matched)
+    }
+
     private static func isSame(_ lhs: String, _ rhs: String) -> Bool {
         lhs.caseInsensitiveCompare(rhs) == .orderedSame
     }
