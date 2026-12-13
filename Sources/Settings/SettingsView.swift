@@ -38,23 +38,25 @@ struct ShortcutSettingsView: View {
     var body: some View {
         Form {
             Section("パネル") {
-                KeyboardShortcuts.Recorder("パネルを開く:", name: .togglePanel)
-                KeyboardShortcuts.Recorder("スニペットを開く:", name: .toggleSnippets)
-                KeyboardShortcuts.Recorder("アクションを開く:", name: .toggleActions)
+                ForEach(ShortcutCatalog.panel, id: \.name) { recorder($0) }
                 Text("パネルは前回のタブで開きます。開いたあとは ⇥ で履歴・スニペット・アクションを切り替えられます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Section("アクション") {
-                ForEach(QuickAction.allCases) { action in
-                    KeyboardShortcuts.Recorder("\(action.label):", name: action.shortcutName)
-                }
+                ForEach(ShortcutCatalog.actions, id: \.name) { recorder($0) }
                 Text("ショートカットを割り当てると、どのアプリを使っていても実行できます。ゴミ箱を空にするときは確認しません。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .funponSettingsForm()
+    }
+
+    /// 記録欄。ほかの欄と同じショートカットは断る。
+    private func recorder(_ entry: ShortcutCatalog.Entry) -> some View {
+        KeyboardShortcuts.Recorder("\(entry.label):", name: entry.name)
+            .shortcutValidation { ShortcutCatalog.validate($0, for: entry.name) }
     }
 }
 
