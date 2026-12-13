@@ -3,7 +3,7 @@ import XCTest
 @testable import fuda
 
 /// 設定で、同じショートカットを 2 つの欄に入れられないこと。
-/// 同じキーは 1 つの動作にしか登録できないので、入れられると片方が黙って効かなくなる。
+/// 入れられると、1 回押すだけで両方の動作が走る（KeyboardShortcuts は、同じキーを持つ名前のハンドラをすべて呼ぶ）。
 @MainActor
 final class ShortcutCatalogTests: XCTestCase {
     private let shortcut = KeyboardShortcuts.Shortcut(.v, modifiers: [.command, .shift])
