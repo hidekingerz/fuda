@@ -31,8 +31,8 @@ enum ShortcutCatalog {
     static var all: [Entry] { panel + actions }
 
     /// name の欄に shortcut を入れてよいか。ほかの欄で使っていれば、その欄の名前を添えて断る。
-    /// 同じキーは 1 つの動作にしか登録できないので、重複を許すと片方が黙って効かなくなる。
-    /// KeyboardShortcuts は、システムやメインメニューとの重複は確かめるが、アプリ内の欄どうしは確かめない。
+    /// KeyboardShortcuts は、同じキーを持つ名前のハンドラをすべて呼ぶ。重複を許すと、1 回押すだけで両方の動作が走る
+    /// （順番は決まっていない）。システムやメインメニューとの重複は確かめてくれるが、アプリ内の欄どうしは確かめない。
     static func validate(
         _ shortcut: KeyboardShortcuts.Shortcut,
         for name: KeyboardShortcuts.Name,
