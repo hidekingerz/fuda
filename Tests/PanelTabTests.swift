@@ -179,6 +179,8 @@ final class PanelViewModelTabTests: XCTestCase {
         viewModel.tab = .actions
         viewModel.query = "ゴミ箱"
         XCTAssertEqual(viewModel.actionResults, [.emptyTrash])
+        viewModel.query = "画面"
+        XCTAssertEqual(viewModel.actionResults, [.screenRecording])
     }
 
     func testTabKeysCycleBothWays() {
