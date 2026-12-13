@@ -34,8 +34,6 @@ final class PanelViewModel: ObservableObject {
     @Published private(set) var actionResults: [QuickAction] = []
     /// 検索中に、ほかのモードで一致するもの。⇥ で次に来るモードを優先する。
     @Published private(set) var otherTabMatch: (tab: PanelTab, count: Int)?
-    /// 検索文字列とキーワードが完全一致している項目の ID。
-    @Published private(set) var keywordMatches: Set<PanelEntry.ID> = []
     @Published var selectedIndex: Int = 0
     @Published var mode: Mode = .list
     /// スニペットのフォームで、開いたときから内容が変わっているか。フォームが知らせる。
@@ -176,10 +174,9 @@ final class PanelViewModel: ObservableObject {
             actionResults = filteredActions()
         } else {
             let sorted = sortOrder.sort(entries(for: tab), stats: { usage[$0.id] ?? UsageStats() }, title: \.title)
-            results = PanelSearch.rank(sorted, query: query, text: \.searchableText, keyword: \.keyword)
+            results = PanelSearch.rank(sorted, query: query, text: \.searchableText, keywords: \.keywords)
             actionResults = []
         }
-        keywordMatches = Set(results.filter { PanelSearch.matchesKeyword($0.keyword, query: query) }.map(\.id))
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             otherTabMatch = nil

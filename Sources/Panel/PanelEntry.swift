@@ -66,9 +66,9 @@ enum PanelEntry: Identifiable, Hashable {
     }
 
     /// スニペットのキーワード。履歴には無い。
-    var keyword: String? {
-        if case .snippet(let snippet) = self { return snippet.keyword }
-        return nil
+    var keywords: [String] {
+        if case .snippet(let snippet) = self { return snippet.keywords }
+        return []
     }
 
     var isSnippet: Bool {
@@ -105,20 +105,17 @@ enum PanelSearch {
         }
     }
 
-    /// query がキーワードと完全一致（前後空白無視・大文字小文字無視）するか。
-    static func matchesKeyword(_ keyword: String?, query: String) -> Bool {
-        guard let keyword, !keyword.isEmpty else { return false }
-        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedQuery.isEmpty else { return false }
-        return keyword.compare(normalizedQuery, options: [.caseInsensitive]) == .orderedSame
+    /// query がキーワードのどれか 1 つと完全一致（前後空白無視・大文字小文字無視）するか。
+    static func matchesKeyword(_ keywords: [String], query: String) -> Bool {
+        SnippetKeywords.matched(keywords, query: query) != nil
     }
 
-    /// filter した上で、キーワード完全一致の項目を順序を保ったまま先頭へ移動する。
-    static func rank<T>(_ items: [T], query: String, text: (T) -> String, keyword: (T) -> String?) -> [T] {
+    /// filter した上で、キーワードが完全一致した項目を順序を保ったまま先頭へ移動する。
+    static func rank<T>(_ items: [T], query: String, text: (T) -> String, keywords: (T) -> [String]) -> [T] {
         let filtered = filter(items, query: query, text: text)
-        let exact = filtered.filter { matchesKeyword(keyword($0), query: query) }
+        let exact = filtered.filter { matchesKeyword(keywords($0), query: query) }
         guard !exact.isEmpty else { return filtered }
-        let rest = filtered.filter { !matchesKeyword(keyword($0), query: query) }
+        let rest = filtered.filter { !matchesKeyword(keywords($0), query: query) }
         return exact + rest
     }
 }

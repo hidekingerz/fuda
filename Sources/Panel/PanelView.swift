@@ -152,7 +152,7 @@ struct PanelView: View {
                             SnippetRow(
                                 entry: entry,
                                 isSelected: index == viewModel.selectedIndex,
-                                isKeywordMatch: viewModel.keywordMatches.contains(entry.id)
+                                query: viewModel.query
                             )
                         }
                     }
@@ -466,16 +466,30 @@ private struct SnippetRow: View {
     @Environment(\.funponTextScale) private var scale
     let entry: PanelEntry
     let isSelected: Bool
-    let isKeywordMatch: Bool
+    /// 検索語。一致したキーワードのバッジを目立たせる。
+    let query: String
 
     var body: some View {
+        let badges = SnippetKeywords.badges(entry.keywords, query: query)
         HStack(spacing: 6) {
             Text(entry.title)
                 .lineLimit(1)
                 .font(.system(size: 13 * scale, weight: .semibold))
             Spacer(minLength: 4)
-            if let keyword = entry.keyword {
-                KeywordBadge(keyword: keyword, isSelected: isSelected, isMatch: isKeywordMatch)
+            if !badges.shown.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(badges.shown, id: \.self) { keyword in
+                        KeywordBadge(text: keyword, isSelected: isSelected, isMatch: keyword == badges.matched)
+                            .help(keyword == badges.matched ? "キーワードが一致" : "キーワード")
+                    }
+                    if badges.hiddenCount > 0 {
+                        KeywordBadge(text: "+\(badges.hiddenCount)", isSelected: isSelected, isMatch: false)
+                            .help("ほかに \(badges.hiddenCount) 個のキーワード")
+                            .accessibilityLabel("ほかに \(badges.hiddenCount) 個のキーワード")
+                    }
+                }
+                // バッジは潰さず、長いタイトルのほうを切り詰める（出す数は SnippetKeywords.badges が幅で絞ってある）
+                .layoutPriority(1)
             }
         }
         .foregroundStyle(isSelected ? .white : .primary)
@@ -485,23 +499,33 @@ private struct SnippetRow: View {
 
 private struct KeywordBadge: View {
     @Environment(\.funponTextScale) private var scale
-    let keyword: String
+    /// キーワード、または出さなかった数（「+2」）。
+    let text: String
     let isSelected: Bool
     let isMatch: Bool
 
     var body: some View {
-        Text(keyword)
+        Text(text)
             .font(.system(size: 10 * scale, weight: isMatch ? .semibold : .regular))
             .lineLimit(1)
+            .truncationMode(.tail)
+            // 1 つで行を埋めるほど長いキーワードは、ここで切り詰める
+            .frame(maxWidth: 96 * scale)
+            .fixedSize()
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
+            .foregroundStyle(isSelected && isMatch ? AnyShapeStyle(Color.black.opacity(0.85)) : AnyShapeStyle(.foreground))
             .background(Capsule().fill(background))
-            .help(isMatch ? "キーワードが一致" : "キーワード")
     }
 
+    /// 一致したキーワードは橙。選択中の行（青の地）でも見分けられるように、選択中は濃い橙に暗い文字にする。
     private var background: Color {
-        if isSelected { return .white.opacity(0.25) }
-        return isMatch ? Color.orange.opacity(0.3) : Color.accentColor.opacity(0.15)
+        switch (isSelected, isMatch) {
+        case (true, true): .orange
+        case (true, false): .white.opacity(0.25)
+        case (false, true): .orange.opacity(0.3)
+        case (false, false): .accentColor.opacity(0.15)
+        }
     }
 }
 
@@ -518,8 +542,8 @@ private struct SnippetPreview: View {
                     .font(.system(size: 15 * scale, weight: .semibold))
                     .lineLimit(2)
                 HStack(spacing: 10) {
-                    if let keyword = snippet.keyword {
-                        Label(keyword, systemImage: "character.cursor.ibeam")
+                    if !snippet.keywords.isEmpty {
+                        Label(snippet.keywords.joined(separator: ", "), systemImage: "character.cursor.ibeam")
                     }
                     Text("更新 \(RelativeTime.shortDate(snippet.updatedAt))")
                     if usageCount > 0 {

@@ -25,34 +25,52 @@ final class PanelSearchTests: XCTestCase {
 final class PanelSearchRankTests: XCTestCase {
     private struct Entry: Equatable {
         let text: String
-        let keyword: String?
+        let keywords: [String]
     }
 
     private let entries = [
-        Entry(text: "signature history line", keyword: nil),
-        Entry(text: "sig\nBest regards, hidekingerz", keyword: "sig"),
-        Entry(text: "sig another", keyword: "sigx"),
+        Entry(text: "signature history line json gist", keywords: []),
+        Entry(text: "sig\nBest regards, hidekingerz", keywords: ["sig"]),
+        Entry(text: "gist を更新 sig json", keywords: ["gist", "json"]),
+        Entry(text: "json を整形", keywords: ["json"]),
+        Entry(text: "sig another", keywords: ["sigx"]),
     ]
 
     private func rank(_ query: String) -> [Entry] {
-        PanelSearch.rank(entries, query: query, text: \.text, keyword: \.keyword)
+        PanelSearch.rank(entries, query: query, text: \.text, keywords: \.keywords)
     }
 
     func testExactKeywordMatchComesFirst() {
-        XCTAssertEqual(rank("sig").first?.keyword, "sig")
-        XCTAssertEqual(rank("sig").count, 3)
+        XCTAssertEqual(rank("sig").first?.keywords, ["sig"])
+        XCTAssertEqual(rank("sig").count, 4)
     }
 
     func testKeywordMatchIgnoresCaseAndSurroundingWhitespace() {
-        XCTAssertEqual(rank(" SIG ").first?.keyword, "sig")
-        XCTAssertTrue(PanelSearch.matchesKeyword("Sig", query: "sig"))
+        XCTAssertEqual(rank(" SIG ").first?.keywords, ["sig"])
+        XCTAssertTrue(PanelSearch.matchesKeyword(["Sig"], query: "sig"))
+    }
+
+    /// キーワードが複数あるとき、どれか 1 つと一致すれば先頭に上がる。
+    func testAnyKeywordMatchComesFirst() {
+        XCTAssertEqual(rank("gist").first?.text, "gist を更新 sig json")
+        XCTAssertTrue(PanelSearch.matchesKeyword(["gist", "json"], query: " JSON "))
+    }
+
+    /// 同じキーワードを持つものは、元の並び順のまま、そろって先頭に上がる。
+    func testSharedKeywordPromotesAllInOriginalOrder() {
+        // 本文に json を含むだけの行（キーワードなし）を追い越す
+        XCTAssertEqual(
+            rank("json").map(\.text),
+            ["gist を更新 sig json", "json を整形", "signature history line json gist"]
+        )
     }
 
     func testPartialKeywordIsNotPromoted() {
-        XCTAssertEqual(rank("si").first?.keyword, nil)
-        XCTAssertFalse(PanelSearch.matchesKeyword("sig", query: "si"))
-        XCTAssertFalse(PanelSearch.matchesKeyword(nil, query: "sig"))
-        XCTAssertFalse(PanelSearch.matchesKeyword("sig", query: ""))
+        XCTAssertEqual(rank("si").first?.keywords, [])
+        XCTAssertFalse(PanelSearch.matchesKeyword(["sig"], query: "si"))
+        XCTAssertFalse(PanelSearch.matchesKeyword(["gist", "json"], query: "js"))
+        XCTAssertFalse(PanelSearch.matchesKeyword([], query: "sig"))
+        XCTAssertFalse(PanelSearch.matchesKeyword(["sig"], query: ""))
     }
 
     func testEmptyQueryKeepsOriginalOrder() {
