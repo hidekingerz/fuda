@@ -152,7 +152,7 @@ struct PanelView: View {
                             SnippetRow(
                                 entry: entry,
                                 isSelected: index == viewModel.selectedIndex,
-                                isKeywordMatch: viewModel.keywordMatches.contains(entry.id)
+                                isKeywordMatch: PanelSearch.matchesKeyword(entry.keywords, query: viewModel.query)
                             )
                         }
                     }
@@ -474,7 +474,7 @@ private struct SnippetRow: View {
                 .lineLimit(1)
                 .font(.system(size: 13 * scale, weight: .semibold))
             Spacer(minLength: 4)
-            if let keyword = entry.keyword {
+            if let keyword = entry.keywords.first {
                 KeywordBadge(keyword: keyword, isSelected: isSelected, isMatch: isKeywordMatch)
             }
         }
