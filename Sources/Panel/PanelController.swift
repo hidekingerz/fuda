@@ -86,6 +86,15 @@ final class PanelController {
         viewModel.commitDeletions()
     }
 
+    /// 設定を開く前に閉じる。閉じたら（または開いていなければ）true。
+    /// スニペットのフォームに変更があれば、閉じずに破棄の確認を出して false を返す。
+    func closeForSettings() -> Bool {
+        guard panel.isVisible else { return true }
+        guard viewModel.requestLeave() else { return false }
+        hide()
+        return true
+    }
+
     /// キーを失ったら閉じる。ただし開いた直後なら、ほかのアプリの切り替えに巻き込まれたとみなして閉じない。
     /// 例: tatami のピッカーを開いたまま呼び出すと、ピッカーが閉じるときに元のアプリを前面に戻し、キーを奪っていく。
     /// そのときは前面に来たアプリを貼り付け先にして、キーを取り戻す。

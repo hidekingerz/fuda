@@ -21,6 +21,14 @@ struct FudaApp: App {
             CommandGroup(replacing: .windowSize) {}
             CommandGroup(replacing: .sidebar) {}
             CommandGroup(replacing: .help) {}
+            // パネルや設定ウインドウがキーを受けているあいだ、⌘, で設定を開く。
+            // メニューバーのメニューの ⌘, は、メニューを開いているあいだしか効かない。
+            CommandGroup(replacing: .appSettings) {
+                Button("設定…") {
+                    delegate.openSettings()
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
         }
     }
 }
