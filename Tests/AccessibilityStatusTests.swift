@@ -34,6 +34,18 @@ final class AccessibilityStatusTests: XCTestCase {
         XCTAssertFalse(status.isTrusted)
     }
 
+    /// 権限が変わった通知の直後は読まない。通知は変更が反映される少し前に届くので、
+    /// すぐ読むと変更前の答えをつかむ。少し待ってから読み直す。
+    func testPermissionChangeIsReadAfterSettling() async throws {
+        let trust = FakeTrust(true)
+        let status = AccessibilityStatus(readTrust: { trust.isTrusted }, settleDelay: .milliseconds(50))
+        trust.isTrusted = false
+        status.permissionDidChange()
+        XCTAssertTrue(status.isTrusted, "通知の直後は読まない")
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertFalse(status.isTrusted)
+    }
+
     /// 未許可のあいだは通知を待たずに読み直し、許可されたら追いつく。
     func testPollsUntilTrusted() async throws {
         let trust = FakeTrust(false)

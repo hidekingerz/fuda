@@ -2,9 +2,32 @@ import AppKit
 import ApplicationServices
 
 /// Accessibility（アクセシビリティ）権限の確認とシステム設定への誘導。
+@MainActor
 enum AccessibilityPermission {
+    /// 許可されているか。OS に聞くのはここだけにする。
+    /// 権限が変わった通知の直後は聞かずに、前に読んだ値を返す（`TrustSettling`）。
     static var isTrusted: Bool {
-        AXIsProcessTrusted()
+        watcher.isTrusted
+    }
+
+    /// 権限が変わった通知を見張りながら、OS に聞く。最初に `isTrusted` を読んだときに作られる。
+    private static let watcher = Watcher()
+
+    @MainActor
+    private final class Watcher {
+        private var settling = TrustSettling()
+
+        init() {
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name("com.apple.accessibility.api"), object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.settling.permissionChanged(now: .now) }
+            }
+        }
+
+        var isTrusted: Bool {
+            settling.value(now: .now) { AXIsProcessTrusted() }
+        }
     }
 
     /// 未許可ならシステムのプロンプトを出す。戻り値は現在の許可状態。
@@ -22,7 +45,6 @@ enum AccessibilityPermission {
     }
 
     /// 未許可のときに案内ダイアログを出す。
-    @MainActor
     static func showGuideAlert() {
         let alert = NSAlert()
         // このダイアログが出る時点で、内容はクリップボードにコピー済み（PasteService.paste が先にコピーする）。
