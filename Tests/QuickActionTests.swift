@@ -29,7 +29,7 @@ final class QuickActionTests: XCTestCase {
 
     func testNoDefaultShortcut() {
         for action in QuickAction.allCases {
-            XCTAssertNil(action.shortcutName.defaultShortcut)
+            XCTAssertNil(action.shortcutName.initialShortcut)
         }
     }
 }
