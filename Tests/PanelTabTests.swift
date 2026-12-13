@@ -479,4 +479,21 @@ final class PanelDiscardFormTests: XCTestCase {
         viewModel.beginNewSnippet()
         XCTAssertFalse(viewModel.formIsDirty)
     }
+
+    /// ⌘, で設定を開く前。変更がなければ、そのままパネルを離れてよい。
+    func testLeavingWithoutChangesIsAllowed() {
+        XCTAssertTrue(viewModel.requestLeave())
+        XCTAssertFalse(viewModel.confirmingDiscard)
+
+        viewModel.cancelForm()
+        XCTAssertTrue(viewModel.requestLeave(), "一覧からはいつでも離れてよい")
+    }
+
+    /// 変更があれば、離れずに「変更を破棄しますか？」を出す（esc と同じ扱い）。
+    func testLeavingWithChangesAsksFirst() {
+        viewModel.formIsDirty = true
+        XCTAssertFalse(viewModel.requestLeave())
+        XCTAssertTrue(viewModel.confirmingDiscard)
+        XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: nil))
+    }
 }

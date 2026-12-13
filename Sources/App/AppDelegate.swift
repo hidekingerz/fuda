@@ -55,8 +55,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func openPanel() { panel?.show() }
 
-    /// 前回のタブで開く。
-    func openSettings() { settings?.show() }
+    /// 前回のタブで開く。パネルが開いていれば、閉じてから開く（元のアプリへは戻さない）。
+    /// スニペットのフォームに変更があるときは開かず、パネルが破棄の確認を出す。
+    func openSettings() {
+        guard panel?.closeForSettings() ?? true else { return }
+        settings?.show()
+    }
 
     /// `fuda://panel` でパネルを開く。`?q=検索語` で検索欄を埋め、`?mode=history|snippets` でモードを選ぶ。
     /// Raycast や Alfred、シェルからの呼び出し用。

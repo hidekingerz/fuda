@@ -25,6 +25,12 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(found.map(\.title), [])
     }
 
+    /// パネルや設定ウインドウがキーを受けているあいだ、⌘, で設定を開けるようにする。
+    func testSettingsItemHasCommandComma() throws {
+        let settings = try mainMenuItems().filter { $0.keyEquivalent == "," && $0.keyEquivalentModifierMask == .command }
+        XCTAssertEqual(settings.map(\.title), ["設定…"])
+    }
+
     func testEditMenuKeepsPaste() throws {
         let paste = try mainMenuItems().first { $0.action == #selector(NSText.paste(_:)) }
         XCTAssertEqual(paste?.keyEquivalent, "v")

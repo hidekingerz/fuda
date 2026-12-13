@@ -407,6 +407,14 @@ final class PanelViewModel: ObservableObject {
     }
 
     /// 確かめずにフォームを閉じる。フォームのエラーを一覧へ持ち帰らない。
+    /// パネルを閉じてほかへ移る前（⌘, で設定を開くとき）に呼ぶ。離れてよければ true。
+    /// フォームに変更があれば、離れずに「変更を破棄しますか？」を出して false を返す（esc と同じ扱い）。
+    func requestLeave() -> Bool {
+        guard case .form = mode, formIsDirty else { return true }
+        confirmingDiscard = true
+        return false
+    }
+
     func cancelForm() {
         errorMessage = nil
         formIsDirty = false
