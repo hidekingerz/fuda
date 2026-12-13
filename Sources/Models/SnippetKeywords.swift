@@ -42,23 +42,44 @@ enum SnippetKeywords {
 
     /// 一覧の行に出すバッジ。
     struct Badges: Equatable {
-        /// 出すキーワード。
+        /// 出すキーワード。元の並び順。
         let shown: [String]
         /// 出さなかった数。0 より大きければ「+2」のように出す。
         let hiddenCount: Int
-        /// 検索語と一致したキーワード。`shown` の中にある。
+        /// 検索語と一致したキーワード。あれば `shown` の中にある。
         let matched: String?
     }
 
-    /// 行が溢れないように、先頭から limit 個だけ出す。検索語と一致したキーワードがその外にあるときは、
-    /// 最後の 1 つをそれに置き換える（先頭に上がった理由が見えるように）。
-    static func badges(_ keywords: [String], query: String, limit: Int = 3) -> Badges {
+    /// 行に出すキーワードを選ぶ。一覧の行は狭いので、バッジを潰さず、タイトルの幅も残るように、数と幅の両方で絞る。
+    ///
+    /// - 先頭から順に、limit 個まで、幅の合計が budget に収まるあいだ出す。
+    /// - 1 つも収まらないほど長いキーワードでも、1 つは出す（画面の側で切り詰める）。
+    /// - 検索語と一致したキーワードは必ず出す。収まらなければ、後ろのものから外して場所を空ける
+    ///   （先頭に上がった理由が見えるように）。
+    ///
+    /// 幅は文字数から見積もる（`cost`）。実際の描画幅ではないが、行の中で比べるには足りる。
+    static func badges(_ keywords: [String], query: String, limit: Int = 3, budget: Int = 16) -> Badges {
         let matched = matched(keywords, query: query)
-        var shown = Array(keywords.prefix(limit))
-        if let matched, !shown.isEmpty, !shown.contains(matched) {
-            shown[shown.count - 1] = matched
+        var shown: [String] = []
+        var used = 0
+        for keyword in keywords {
+            guard shown.count < limit, shown.isEmpty || used + cost(keyword) <= budget else { break }
+            shown.append(keyword)
+            used += cost(keyword)
+        }
+        if let matched, !shown.contains(matched) {
+            while let last = shown.last, shown.count >= limit || used + cost(matched) > budget {
+                shown.removeLast()
+                used -= cost(last)
+            }
+            shown.append(matched)
         }
         return Badges(shown: shown, hiddenCount: keywords.count - shown.count, matched: matched)
+    }
+
+    /// バッジ 1 つが取る幅の見積もり。半角を 1、それ以外（全角）を 2 と数え、バッジの余白と間隔の分として 3 を足す。
+    private static func cost(_ keyword: String) -> Int {
+        keyword.reduce(3) { $0 + ($1.isASCII ? 1 : 2) }
     }
 
     private static func isSame(_ lhs: String, _ rhs: String) -> Bool {

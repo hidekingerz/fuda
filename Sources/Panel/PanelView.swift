@@ -475,19 +475,21 @@ private struct SnippetRow: View {
             Text(entry.title)
                 .lineLimit(1)
                 .font(.system(size: 13 * scale, weight: .semibold))
-                // キーワードが長くても、タイトルが先に縮まないようにする
-                .layoutPriority(1)
             Spacer(minLength: 4)
-            HStack(spacing: 4) {
-                ForEach(badges.shown, id: \.self) { keyword in
-                    KeywordBadge(text: keyword, isSelected: isSelected, isMatch: keyword == badges.matched)
-                        .help(keyword == badges.matched ? "キーワードが一致" : "キーワード")
+            if !badges.shown.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(badges.shown, id: \.self) { keyword in
+                        KeywordBadge(text: keyword, isSelected: isSelected, isMatch: keyword == badges.matched)
+                            .help(keyword == badges.matched ? "キーワードが一致" : "キーワード")
+                    }
+                    if badges.hiddenCount > 0 {
+                        KeywordBadge(text: "+\(badges.hiddenCount)", isSelected: isSelected, isMatch: false)
+                            .help("ほかに \(badges.hiddenCount) 個のキーワード")
+                            .accessibilityLabel("ほかに \(badges.hiddenCount) 個のキーワード")
+                    }
                 }
-                if badges.hiddenCount > 0 {
-                    KeywordBadge(text: "+\(badges.hiddenCount)", isSelected: isSelected, isMatch: false)
-                        .help("ほかに \(badges.hiddenCount) 個のキーワード")
-                        .accessibilityLabel("ほかに \(badges.hiddenCount) 個のキーワード")
-                }
+                // バッジは潰さず、長いタイトルのほうを切り詰める（出す数は SnippetKeywords.badges が幅で絞ってある）
+                .layoutPriority(1)
             }
         }
         .foregroundStyle(isSelected ? .white : .primary)
@@ -506,14 +508,24 @@ private struct KeywordBadge: View {
         Text(text)
             .font(.system(size: 10 * scale, weight: isMatch ? .semibold : .regular))
             .lineLimit(1)
+            .truncationMode(.tail)
+            // 1 つで行を埋めるほど長いキーワードは、ここで切り詰める
+            .frame(maxWidth: 96 * scale)
+            .fixedSize()
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
+            .foregroundStyle(isSelected && isMatch ? AnyShapeStyle(Color.black.opacity(0.85)) : AnyShapeStyle(.foreground))
             .background(Capsule().fill(background))
     }
 
+    /// 一致したキーワードは橙。選択中の行（青の地）でも見分けられるように、選択中は濃い橙に暗い文字にする。
     private var background: Color {
-        if isSelected { return .white.opacity(0.25) }
-        return isMatch ? Color.orange.opacity(0.3) : Color.accentColor.opacity(0.15)
+        switch (isSelected, isMatch) {
+        case (true, true): .orange
+        case (true, false): .white.opacity(0.25)
+        case (false, true): .orange.opacity(0.3)
+        case (false, false): .accentColor.opacity(0.15)
+        }
     }
 }
 

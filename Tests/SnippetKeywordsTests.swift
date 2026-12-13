@@ -75,6 +75,42 @@ final class SnippetKeywordsTests: XCTestCase {
         )
     }
 
+    /// 長いキーワードは幅を取るので、出す数を減らす。バッジを潰さず、タイトルの幅も残すため。
+    func testLongKeywordsShowFewerBadges() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["gist", "json", "markdown"], query: ""),
+            .init(shown: ["gist", "json"], hiddenCount: 1, matched: nil)
+        )
+    }
+
+    /// 幅が足りないときも、一致したキーワードは出す。
+    func testMatchedKeywordIsKeptWhenWidthIsTight() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["alpha", "beta", "gamma", "delta", "json"], query: "json"),
+            .init(shown: ["alpha", "json"], hiddenCount: 3, matched: "json")
+        )
+    }
+
+    /// 1 つで幅を超える長いキーワードも、1 つは出す（画面の側で切り詰める）。一致したものがあれば、そちらを出す。
+    func testOverlongKeywordIsShownAlone() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["very-long-keyword-name-here", "json"], query: ""),
+            .init(shown: ["very-long-keyword-name-here"], hiddenCount: 1, matched: nil)
+        )
+        XCTAssertEqual(
+            SnippetKeywords.badges(["very-long-keyword-name-here", "json"], query: "json"),
+            .init(shown: ["json"], hiddenCount: 1, matched: "json")
+        )
+    }
+
+    /// 全角の文字は、半角の 2 倍の幅として数える。
+    func testWideCharactersCountDouble() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["署名", "メール", "テンプレート"], query: ""),
+            .init(shown: ["署名", "メール"], hiddenCount: 1, matched: nil)
+        )
+    }
+
     /// 整える前の値（保存し直していないもの）も、読むときに分ける。
     func testOldUnnormalizedValueReadsAsKeywords() {
         XCTAssertEqual(Snippet(title: "署名", content: "--", keyword: "sig,署名").keywords, ["sig", "署名"])

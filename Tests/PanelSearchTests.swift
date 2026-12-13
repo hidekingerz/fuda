@@ -29,7 +29,7 @@ final class PanelSearchRankTests: XCTestCase {
     }
 
     private let entries = [
-        Entry(text: "signature history line", keywords: []),
+        Entry(text: "signature history line json gist", keywords: []),
         Entry(text: "sig\nBest regards, hidekingerz", keywords: ["sig"]),
         Entry(text: "gist を更新 sig json", keywords: ["gist", "json"]),
         Entry(text: "json を整形", keywords: ["json"]),
@@ -58,7 +58,11 @@ final class PanelSearchRankTests: XCTestCase {
 
     /// 同じキーワードを持つものは、元の並び順のまま、そろって先頭に上がる。
     func testSharedKeywordPromotesAllInOriginalOrder() {
-        XCTAssertEqual(rank("json").map(\.text), ["gist を更新 sig json", "json を整形"])
+        // 本文に json を含むだけの行（キーワードなし）を追い越す
+        XCTAssertEqual(
+            rank("json").map(\.text),
+            ["gist を更新 sig json", "json を整形", "signature history line json gist"]
+        )
     }
 
     func testPartialKeywordIsNotPromoted() {
