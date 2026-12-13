@@ -5,7 +5,8 @@ import SwiftData
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: StatusItemController?
+    /// メニューに出す権限の状態。
+    let accessibility = AccessibilityStatus()
     private var panel: PanelController?
     private var monitor: ClipboardMonitor?
     private var settings: SettingsWindow?
@@ -31,11 +32,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         settings = SettingsWindow.fuda()
 
-        statusItem = StatusItemController(
-            openPanel: { [weak self] in self?.panel?.show() },
-            openSettings: { [weak self] in self?.settings?.show() }
-        )
-
         KeyboardShortcuts.onKeyDown(for: .togglePanel) { [weak self] in
             self?.panel?.toggle()
         }
@@ -56,6 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("Accessibility 権限が未許可です。貼り付け時に案内します。")
         }
     }
+
+    func openPanel() { panel?.show() }
+
+    /// 前回のタブで開く。
+    func openSettings() { settings?.show() }
 
     /// `fuda://panel` でパネルを開く。`?q=検索語` で検索欄を埋め、`?mode=history|snippets` でモードを選ぶ。
     /// Raycast や Alfred、シェルからの呼び出し用。
