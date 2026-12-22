@@ -173,13 +173,42 @@ final class PanelViewModelTabTests: XCTestCase {
         viewModel.tab = .actions
         XCTAssertEqual(viewModel.selectedAction, .emptyTrash)
 
-        viewModel.confirmSelection()
+        let start = Date()
+        viewModel.confirmSelection(now: start)
         XCTAssertEqual(ran, [])
         XCTAssertEqual(viewModel.armedAction, .emptyTrash)
 
-        viewModel.confirmSelection()
+        viewModel.confirmSelection(now: start.addingTimeInterval(1))
         XCTAssertEqual(ran, [.emptyTrash])
         XCTAssertNil(viewModel.armedAction)
+    }
+
+    /// 1 回目の直後に届いた確定では実行しない。1 回のつもりの ⏎ が 2 回届いても、空にしないため。
+    func testSecondConfirmRightAfterTheFirstIsIgnored() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+
+        let start = Date()
+        viewModel.confirmSelection(now: start)
+        viewModel.confirmSelection(now: start.addingTimeInterval(0.1))
+        XCTAssertEqual(ran, [])
+        XCTAssertEqual(viewModel.armedAction, .emptyTrash, "1 回目のあとの状態のまま")
+
+        viewModel.confirmSelection(now: start.addingTimeInterval(PanelViewModel.confirmAgainDelay + 0.1))
+        XCTAssertEqual(ran, [.emptyTrash])
+    }
+
+    /// 取り消せるアクションは、これまでどおり 1 回で実行する。くり返しの間隔も見ない。
+    func testReversibleActionRunsAtOnce() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+        viewModel.moveSelection(by: 1)
+        let start = Date()
+        viewModel.confirmSelection(now: start)
+        viewModel.confirmSelection(now: start)
+        XCTAssertEqual(ran, [.screenshot, .screenshot])
     }
 
     /// 選択、検索語、タブを変えるか、開き直したら、1 回目の前に戻す。

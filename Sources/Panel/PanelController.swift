@@ -163,6 +163,11 @@ final class PanelController {
         }
     }
 
+    /// ⏎ を確定として扱うか。キーを押し続けたときのくり返しは、確定にしない（飲み込む）。
+    static func confirms(isRepeat: Bool) -> Bool {
+        !isRepeat
+    }
+
     /// 日本語入力などで変換中の文字があるか。あれば ⏎ や ↑↓ は変換の操作なので、パネルでは扱わない。
     static func isComposingText(_ responder: NSResponder?) -> Bool {
         (responder as? NSTextView)?.hasMarkedText() ?? false
@@ -204,6 +209,8 @@ final class PanelController {
         case 51 where flags == .command: // ⌘⌫ で削除（⌘Z で戻せる）
             return viewModel.deleteSelected()
         case 36, 76: // return / enter（⇧ でもう一方の動作）
+            // 押し続けたときのくり返しは確定にしない。取り消せないアクションの 2 回目の確定になってしまう
+            guard Self.confirms(isRepeat: event.isARepeat) else { return true }
             viewModel.confirmSelection(
                 action: ConfirmAction.action(enterAction: .current, shift: flags.contains(.shift))
             )

@@ -47,6 +47,23 @@ final class FunponAdoptionTests: XCTestCase {
         XCTAssertEqual(AccessibilityPermission.Guide.next(hasRequestedBefore: true), .guideAlert)
     }
 
+    // MARK: - 取り消せないアクションの確定（funpon #30）
+
+    /// ⏎ を押し続けたときのくり返しは、確定にしない。2 回目の確定になってしまう。
+    func testHeldReturnKeyDoesNotConfirm() {
+        XCTAssertTrue(PanelController.confirms(isRepeat: false))
+        XCTAssertFalse(PanelController.confirms(isRepeat: true))
+    }
+
+    /// URL からは、アクションのモードを選べない。
+    func testURLCannotOpenActions() {
+        XCTAssertEqual(AppDelegate.panelTab(forURLMode: "history"), .history)
+        XCTAssertEqual(AppDelegate.panelTab(forURLMode: "snippets"), .snippets)
+        XCTAssertNil(AppDelegate.panelTab(forURLMode: "actions"))
+        XCTAssertNil(AppDelegate.panelTab(forURLMode: "x"))
+        XCTAssertNil(AppDelegate.panelTab(forURLMode: nil))
+    }
+
     // MARK: - まとまりの見出し（funpon #35）
 
     func testSectionTitlesSplitPinnedAndOthers() {

@@ -79,18 +79,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// `fuda://panel` でパネルを開く。`?q=検索語` で検索欄を埋め、`?mode=history|snippets` でモードを選ぶ。
     /// Raycast や Alfred、シェルからの呼び出し用。
+    /// アクションのモードは、URL からは選べない。取り消せないアクションを、外から選んだ状態で開かせないため。
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme == "fuda" {
             switch url.host {
             case "panel":
                 let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
                 let query = items.first { $0.name == "q" }?.value
-                let tab = items.first { $0.name == "mode" }?.value.flatMap(PanelTab.init(rawValue:))
+                let tab = Self.panelTab(forURLMode: items.first { $0.name == "mode" }?.value)
                 panel?.show(query: query, tab: tab)
             case "settings": settings?.show()
             default: NSLog("未対応の URL: \(url)")
             }
         }
+    }
+
+    /// URL の `mode` からパネルのモードを決める。選べるのは履歴とスニペットだけ。それ以外は nil（前回のモード）。
+    static func panelTab(forURLMode mode: String?) -> PanelTab? {
+        guard let tab = mode.flatMap(PanelTab.init(rawValue:)), tab != .actions else { return nil }
+        return tab
     }
 
     func applicationWillTerminate(_ notification: Notification) {

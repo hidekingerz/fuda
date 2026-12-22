@@ -43,7 +43,16 @@ final class PanelViewModel: ObservableObject {
     }
     /// 1 回目の確定を済ませた、取り消せないアクション。次の確定で実行する（funpon の「破壊的な操作」）。
     /// 選択、検索語、タブを変えるか、パネルを開き直したら nil に戻す。
-    @Published private(set) var armedAction: QuickAction?
+    @Published private(set) var armedAction: QuickAction? {
+        didSet {
+            if armedAction == nil { armedAt = nil }
+        }
+    }
+    /// 1 回目の確定の時刻。
+    private var armedAt: Date?
+    /// 1 回目の確定から、2 回目の確定を受けるまでの最短の時間。
+    /// 1 回のつもりの ⏎ が 2 回届いても（押し直し、チャタリング）、実行しないため。
+    static let confirmAgainDelay: TimeInterval = 0.4
     @Published var mode: Mode = .list
     /// スニペットのフォームで、開いたときから内容が変わっているか。フォームが知らせる。
     @Published var formIsDirty = false
@@ -236,12 +245,17 @@ final class PanelViewModel: ObservableObject {
     ///
     /// 取り消せないアクションは、1 回目の確定では実行せず、行に「もう一度 ⏎ で…」と出す。2 回目の確定で実行する。
     /// 検索すると先頭の行が選ばれるので、名前を読まずに押した ⏎ で実行しないため。
-    func confirmSelection(action: ConfirmAction? = nil) {
+    func confirmSelection(action: ConfirmAction? = nil, now: Date = .now) {
         if tab == .actions {
             guard let quickAction = selectedAction else { return }
-            if quickAction.isIrreversible, armedAction != quickAction {
-                armedAction = quickAction
-                return
+            if quickAction.isIrreversible {
+                guard armedAction == quickAction, let armedAt else {
+                    armedAction = quickAction
+                    armedAt = now
+                    return
+                }
+                // 1 回目の直後の確定は受けない。行の「もう一度 ⏎ で…」を読む間がないため
+                guard now.timeIntervalSince(armedAt) >= Self.confirmAgainDelay else { return }
             }
             armedAction = nil
             onRunAction?(quickAction)
