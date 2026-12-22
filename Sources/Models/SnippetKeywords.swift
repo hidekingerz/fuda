@@ -52,7 +52,7 @@ enum SnippetKeywords {
 
     /// 行に出すキーワードを選ぶ。一覧の行は狭いので、バッジを潰さず、タイトルの幅も残るように、数と幅の両方で絞る。
     ///
-    /// - 先頭から順に、limit 個まで、幅の合計が budget に収まるあいだ出す。
+    /// - 先頭から順に、limit 個まで、幅の合計が budget に収まるあいだ出す。budget は `budget(forTitle:)` で、タイトルが長いほど小さくする。
     /// - 1 つも収まらないほど長いキーワードでも、1 つは出す（画面の側で切り詰める）。
     /// - 検索語と一致したキーワードは必ず出す。収まらなければ、後ろのものから外して場所を空ける
     ///   （先頭に上がった理由が見えるように）。
@@ -79,7 +79,30 @@ enum SnippetKeywords {
 
     /// バッジ 1 つが取る幅の見積もり。半角を 1、それ以外（全角）を 2 と数え、バッジの余白と間隔の分として 3 を足す。
     private static func cost(_ keyword: String) -> Int {
-        keyword.reduce(3) { $0 + ($1.isASCII ? 1 : 2) }
+        width(keyword) + 3
+    }
+
+    /// 文字列の幅の見積もり。半角を 1、それ以外（全角）を 2 と数える。
+    private static func width(_ text: String) -> Int {
+        text.reduce(0) { $0 + ($1.isASCII ? 1 : 2) }
+    }
+
+    /// 行に並ぶ幅の見積もり。タイトル、バッジ、「+2」のバッジを合わせて、このくらいまで収まる。
+    private static let rowCapacity = 32
+    /// 「+2」のバッジのために空けておく幅。
+    private static let overflowReserve = 5
+    /// 長いタイトルに残す幅（全角 9 字ぶん）。これより短いタイトルには、タイトルの幅だけを残す。
+    private static let titleReserve = 18
+    /// バッジに使う幅の範囲。下限は短いキーワード 1 つぶん、上限はタイトルが短いときの幅。
+    private static let budgetRange = 9...16
+
+    /// タイトルの長さに合わせた、バッジに使ってよい幅（`badges` の budget）。
+    ///
+    /// 行を見分ける手がかりはタイトルなので、タイトルが長い行ではバッジを減らして、タイトルを全角 9 字ほど読めるようにする（#70）。
+    /// タイトルが短い行は、これまでどおりの幅（16）を使う。
+    static func budget(forTitle title: String) -> Int {
+        let available = rowCapacity - overflowReserve - min(width(title), titleReserve)
+        return min(max(available, budgetRange.lowerBound), budgetRange.upperBound)
     }
 
     private static func isSame(_ lhs: String, _ rhs: String) -> Bool {

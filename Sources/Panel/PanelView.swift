@@ -470,7 +470,9 @@ private struct SnippetRow: View {
     let query: String
 
     var body: some View {
-        let badges = SnippetKeywords.badges(entry.keywords, query: query)
+        let badges = SnippetKeywords.badges(
+            entry.keywords, query: query, budget: SnippetKeywords.budget(forTitle: entry.title)
+        )
         HStack(spacing: 6) {
             Text(entry.title)
                 .lineLimit(1)
@@ -488,7 +490,7 @@ private struct SnippetRow: View {
                             .accessibilityLabel("ほかに \(badges.hiddenCount) 個のキーワード")
                     }
                 }
-                // バッジは潰さず、長いタイトルのほうを切り詰める（出す数は SnippetKeywords.badges が幅で絞ってある）
+                // バッジは潰さず、長いタイトルのほうを切り詰める（出す数は SnippetKeywords.badges が、タイトルの長さに合わせた幅で絞ってある）
                 .layoutPriority(1)
             }
         }
