@@ -59,7 +59,11 @@ final class PanelViewModel: ObservableObject {
     /// 「変更を破棄しますか？」を出しているか。
     @Published var confirmingDiscard = false
     /// パネルに 1 行で出すエラー。起こした操作の文脈でだけ出し、選択・タブ・検索文字・フォームの開閉で消す。
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? {
+        didSet { showsMissingFieldError = false }
+    }
+    /// いま出しているエラーが、フォームの空の欄を言うものか。そのあいだは、入力に合わせて文言を直す（`formInputChanged`）。
+    private var showsMissingFieldError = false
     @Published private(set) var historySort: PanelSortOrder
     @Published private(set) var snippetSort: PanelSortOrder
     /// 項目ごとの貼り付け回数と最終貼り付け日時。
@@ -470,10 +474,34 @@ final class PanelViewModel: ObservableObject {
         mode = .list
     }
 
+    /// 空の欄があれば、その欄の名前を言う文言。なければ nil。
+    /// タイトルも内容も、空白と改行だけなら空として扱う（保存する内容の空白は落とさない）。
+    static func missingFieldMessage(title: String, content: String) -> String? {
+        let isTitleEmpty = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isContentEmpty = content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        switch (isTitleEmpty, isContentEmpty) {
+        case (true, true): return "タイトルと内容を入力してください"
+        case (true, false): return "タイトルを入力してください"
+        case (false, true): return "内容を入力してください"
+        case (false, false): return nil
+        }
+    }
+
+    /// フォームの入力が変わったときに呼ぶ。空の欄のエラーを出しているあいだは、いまの入力に合わせて文言を直し、
+    /// 空の欄がなくなったら消す（funpon の「失敗の知らせ方」: 原因がなくなったら消す）。
+    /// 保存の失敗など、ほかのエラーは消さない。入力を変えても、原因がなくなったとは限らないため。
+    func formInputChanged(title: String, content: String) {
+        guard showsMissingFieldError else { return }
+        let message = Self.missingFieldMessage(title: title, content: content)
+        errorMessage = message
+        showsMissingFieldError = message != nil
+    }
+
     func saveSnippet(editing snippet: Snippet?, title: String, content: String, keyword: String) {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty, !content.isEmpty else {
-            errorMessage = "タイトルと内容を入力してください"
+        if let message = Self.missingFieldMessage(title: title, content: content) {
+            errorMessage = message
+            showsMissingFieldError = true
             return
         }
         do {

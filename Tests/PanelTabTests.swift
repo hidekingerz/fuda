@@ -335,6 +335,64 @@ final class PanelErrorMessageTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 
+    /// 空の欄の名前を言う（#74）。
+    func testSaveNamesTheEmptyField() {
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "", content: "本文", keyword: "")
+        XCTAssertEqual(viewModel.errorMessage, "タイトルを入力してください")
+        viewModel.saveSnippet(editing: nil, title: "署名", content: "", keyword: "")
+        XCTAssertEqual(viewModel.errorMessage, "内容を入力してください")
+        viewModel.saveSnippet(editing: nil, title: " ", content: "", keyword: "")
+        XCTAssertEqual(viewModel.errorMessage, "タイトルと内容を入力してください")
+    }
+
+    /// 空白と改行だけの内容は、空として扱う。保存せず、フォームも閉じない。
+    func testWhitespaceOnlyContentIsTreatedAsEmpty() throws {
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "署名", content: " \n\t　", keyword: "")
+        XCTAssertEqual(viewModel.errorMessage, "内容を入力してください")
+        XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: nil))
+        XCTAssertTrue(try SnippetStore(context: container.mainContext).fetchAll().isEmpty)
+    }
+
+    /// 内容の前後の空白と改行は、落とさずに保存する（字下げや末尾の改行を残すため）。
+    func testContentIsSavedWithoutTrimming() throws {
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "字下げ", content: "  本文\n", keyword: "")
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertEqual(try SnippetStore(context: container.mainContext).fetchAll().first?.content, "  本文\n")
+    }
+
+    /// 空の欄のエラーは、入力に合わせて文言を直し、空の欄がなくなったら消す。
+    func testMissingFieldErrorFollowsInput() {
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "", content: "", keyword: "")
+        XCTAssertEqual(viewModel.errorMessage, "タイトルと内容を入力してください")
+        viewModel.formInputChanged(title: "署名", content: "")
+        XCTAssertEqual(viewModel.errorMessage, "内容を入力してください")
+        viewModel.formInputChanged(title: "署名", content: "本文")
+        XCTAssertNil(viewModel.errorMessage)
+        // 消えたあとは、また空にしても、保存するまで出さない
+        viewModel.formInputChanged(title: "", content: "本文")
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    /// 保存する前は、欄が空でもエラーを出さない。
+    func testInputBeforeSavingShowsNoError() {
+        viewModel.beginNewSnippet()
+        viewModel.formInputChanged(title: "", content: "")
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    /// 空の欄のエラーでないもの（保存の失敗など）は、入力では消さない。原因がなくなったとは限らないため。
+    func testInputDoesNotClearOtherErrors() {
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "", content: "", keyword: "")
+        viewModel.errorMessage = "スニペットを保存できませんでした"
+        viewModel.formInputChanged(title: "署名", content: "本文")
+        XCTAssertEqual(viewModel.errorMessage, "スニペットを保存できませんでした")
+    }
+
     func testOpeningFormClearsListError() {
         viewModel.errorMessage = "一覧のエラー"
         viewModel.beginNewSnippet()
