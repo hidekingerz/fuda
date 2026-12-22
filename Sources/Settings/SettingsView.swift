@@ -10,8 +10,8 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
-            Section("⏎ の動作") {
-                Picker("⏎ で", selection: $enterAction) {
+            Section("確定") {
+                Picker("⏎ の動作", selection: $enterAction) {
                     ForEach(ConfirmAction.allCases) { action in
                         Text(action.label).tag(action)
                     }
