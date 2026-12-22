@@ -36,6 +36,7 @@ struct SnippetFormView: View {
         .onAppear { titleFocused = true }
         .onChange(of: [title, content, keyword]) { _, values in
             viewModel.formIsDirty = values != initialValues
+            viewModel.formInputChanged(title: title, content: content)
         }
         .confirmationDialog("変更を破棄しますか？", isPresented: $viewModel.confirmingDiscard) {
             Button("破棄", role: .destructive) { viewModel.cancelForm() }
