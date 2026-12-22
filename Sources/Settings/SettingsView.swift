@@ -135,7 +135,7 @@ struct HistorySettingsView: View {
 }
 
 /// 数値の設定の行。欄に打つか、ステッパーで変える。打った値は範囲に収めて保存する（#71）。
-private struct NumberSettingRow: View {
+struct NumberSettingRow: View {
     let label: String
     @Binding var value: Int
     let range: ClosedRange<Int>
