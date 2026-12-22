@@ -411,9 +411,13 @@ private struct HistoryRow: View {
                 .frame(width: 48 * scale, height: 32 * scale)
                 .clipShape(RoundedRectangle(cornerRadius: 3))
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(.quaternary))
-        } else {
-            Image(systemName: entry.isPinned ? "pin.fill" : "doc.on.clipboard")
+        } else if entry.isPinned {
+            Image(systemName: "pin.fill")
                 .foregroundStyle(.funponSecondary)
+        } else {
+            // テキストの行にはアイコンを出さない。どの行も同じ絵だと、ピン、ファイル、画像の行が埋もれるため（#75）。
+            // 列の幅は呼び出し側の frame が残すので、見出しの左端はそろう
+            Color.clear
         }
     }
 }
