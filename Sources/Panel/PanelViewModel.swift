@@ -122,6 +122,8 @@ final class PanelViewModel: ObservableObject {
             case .actions: return
             }
             defaults.set(newValue.rawValue, forKey: tab.sortDefaultsKey)
+            // 選択が先頭に戻るので、前の行について出したエラーは消す（タブの切り替えや検索と同じ。#89）
+            errorMessage = nil
             applyFilter(resetSelection: true)
         }
     }

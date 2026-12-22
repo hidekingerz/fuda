@@ -441,6 +441,13 @@ final class PanelErrorMessageTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 
+    /// 並び順を変えると選択が先頭に戻るので、前の行について出したエラーは消す（#89）。
+    func testChangingSortOrderClearsListError() {
+        viewModel.errorMessage = "一覧のエラー"
+        viewModel.sortOrder = .mostUsed
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
     func testMovingSelectionClearsListError() {
         viewModel.errorMessage = "一覧のエラー"
         viewModel.moveSelection(by: 1)
