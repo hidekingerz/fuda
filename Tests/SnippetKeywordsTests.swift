@@ -103,6 +103,43 @@ final class SnippetKeywordsTests: XCTestCase {
         )
     }
 
+    /// タイトルが短い行は、バッジにこれまでどおりの幅（16）を使う。
+    func testBudgetForShortTitleIsFull() {
+        XCTAssertEqual(SnippetKeywords.budget(forTitle: "gist を更新"), 16)
+        XCTAssertEqual(SnippetKeywords.budget(forTitle: ""), 16)
+    }
+
+    /// タイトルが長い行は、タイトルを全角 9 字ほど読めるように、バッジの幅を短いキーワード 1 つぶん（9）まで減らす。
+    func testBudgetForLongTitleIsOneShortKeyword() {
+        XCTAssertEqual(SnippetKeywords.budget(forTitle: "とても長いタイトルのスニペットで行の幅をこえるもの"), 9)
+        // ちょうど全角 9 字
+        XCTAssertEqual(SnippetKeywords.budget(forTitle: "あいうえおかきくけ"), 9)
+    }
+
+    /// そのあいだの長さでは、タイトルの幅を引いた残りを使う。
+    func testBudgetShrinksWithTitleWidth() {
+        // 「キーワード 5 つ」は半角 15 字ぶん
+        XCTAssertEqual(SnippetKeywords.budget(forTitle: "キーワード 5 つ"), 12)
+    }
+
+    /// 長いタイトルの行では、キーワードを 1 つだけ出して、残りは数で出す。
+    func testLongTitleShowsOneBadge() {
+        let budget = SnippetKeywords.budget(forTitle: "とても長いタイトルのスニペットで行の幅をこえるもの")
+        XCTAssertEqual(
+            SnippetKeywords.badges(["json", "gist", "markdown", "yaml"], query: "", budget: budget),
+            .init(shown: ["json"], hiddenCount: 3, matched: nil)
+        )
+    }
+
+    /// 長いタイトルの行でも、一致したキーワードは出す。先頭のものと入れ替わる。
+    func testLongTitleStillShowsMatchedKeyword() {
+        let budget = SnippetKeywords.budget(forTitle: "とても長いタイトルのスニペットで行の幅をこえるもの")
+        XCTAssertEqual(
+            SnippetKeywords.badges(["gist", "json", "markdown"], query: "json", budget: budget),
+            .init(shown: ["json"], hiddenCount: 2, matched: "json")
+        )
+    }
+
     /// 全角の文字は、半角の 2 倍の幅として数える。
     func testWideCharactersCountDouble() {
         XCTAssertEqual(
