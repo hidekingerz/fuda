@@ -4,9 +4,9 @@ import SwiftUI
 import XCTest
 @testable import fuda
 
-/// パネルのスニペットの一覧を、架空のデータで画像に描き出す。行の割り付け（タイトルとキーワードのバッジ）を
-/// 目で確かめるのに使う。実際の履歴を写さずに済む。
-/// `TEST_RUNNER_FUDA_RENDER_DIR=/path/to/dir` を付けて実行したときだけ動く。`list.png` と `json.png` を書き出す。
+/// パネルの一覧を、架空のデータで画像に描き出す。行の割り付けを目で確かめるのに使う。実際の履歴を写さずに済む。
+/// `TEST_RUNNER_FUDA_RENDER_DIR=/path/to/dir` を付けて実行したときだけ動く。
+/// スニペットは `list.png` と `json.png`、履歴は `history.png` と `history-missing.png` を書き出す。
 @MainActor
 final class PanelRenderTests: XCTestCase {
     func testRenderSnippetList() async throws {
@@ -40,11 +40,75 @@ final class PanelRenderTests: XCTestCase {
         for (name, query) in [("list", ""), ("json", "json")] {
             viewModel.query = query
             try await Task.sleep(for: .milliseconds(300))
-            host.layoutSubtreeIfNeeded()
-            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: rep)
-            let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
-            try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+            try write(host, to: dir, name: name)
         }
+    }
+
+    /// 履歴の行。ピン留め、画像、ファイル、見つからないファイル、貼り付け回数のある行を並べる。
+    func testRenderHistoryList() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["FUDA_RENDER_DIR"] else { throw XCTSkip("FUDA_RENDER_DIR が未指定") }
+        let container = try PersistenceController.inMemory()
+        let store = HistoryStore(context: container.mainContext)
+        let base = Date(timeIntervalSinceNow: -3600)
+        let texts = [
+            "git switch -c feature/panel-text-size",
+            "https://example.com/docs/getting-started",
+            "クリップボード履歴とスニペットを横断して検索できます",
+            "brew install xcodegen",
+            "let panel = NSPanel(contentRect: rect, styleMask: [.nonactivatingPanel, .titled], backing: .buffered, defer: false)",
+        ]
+        for (index, text) in texts.enumerated() {
+            try store.record(text, at: base.addingTimeInterval(TimeInterval(index * 60)))
+        }
+        let pinned = try store.record("会議室の予約: https://example.com/rooms/4F-A", at: base.addingTimeInterval(-600))
+        try store.togglePinned(pinned)
+        try store.record("/Applications/Safari.app", type: .file, at: base.addingTimeInterval(400))
+        try store.record("/Users/Shared/消えた資料.pdf", type: .file, at: base.addingTimeInterval(500))
+        try store.recordImage(try XCTUnwrap(Self.demoImage()), at: base.addingTimeInterval(600))
+
+        let suite = "fuda.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        viewModel.resetForShow(tab: .history)
+        let used = try XCTUnwrap(viewModel.results.first { $0.title.hasPrefix("brew") })
+        for _ in 0..<3 { viewModel.recordPaste(of: used, to: "com.example.app") }
+
+        let host = NSHostingView(rootView: PanelView(viewModel: viewModel))
+        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        // 検索欄は載った直後に選択とエラーを戻すので、載せてから状態を作る
+        try await Task.sleep(for: .milliseconds(300))
+        viewModel.resetForShow(tab: .history)
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "history")
+
+        // 見つからないファイルを選んで確定し、エラーを出す
+        viewModel.selectedIndex = try XCTUnwrap(viewModel.results.firstIndex { !$0.isPastable })
+        viewModel.confirmSelection()
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "history-missing")
+    }
+
+    private func write(_ host: NSView, to dir: String, name: String) throws {
+        host.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
+    /// 架空の画像（色の四角）。
+    private static func demoImage() -> ImagePayload? {
+        let size = NSSize(width: 320, height: 200)
+        let image = NSImage(size: size)
+        image.lockFocus()
+        NSColor.systemTeal.setFill()
+        NSRect(origin: .zero, size: size).fill()
+        NSColor.systemOrange.setFill()
+        NSRect(x: 40, y: 40, width: 120, height: 80).fill()
+        image.unlockFocus()
+        return image.tiffRepresentation.flatMap { ImageProcessing.payload(from: $0, maxBytes: HistoryStore.defaultImageMaxBytes) }
     }
 }

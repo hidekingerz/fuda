@@ -378,18 +378,18 @@ private struct HistoryRow: View {
             Spacer()
             if usageCount > 0 {
                 Text("×\(usageCount)")
-                    .font(.system(size: 10 * scale, design: .rounded))
+                    .font(.system(size: 11 * scale, design: .rounded))
                     .foregroundStyle(secondaryStyle)
                     .help("貼り付け回数")
             }
             if !entry.isPastable {
                 Text("見つかりません")
-                    .font(.system(size: 10 * scale))
+                    .font(.system(size: 11 * scale))
                     .foregroundStyle(secondaryStyle)
             }
             if let createdAt = entry.historyItem?.createdAt {
                 Text(RelativeTime.text(for: createdAt))
-                    .font(.system(size: 10 * scale))
+                    .font(.system(size: 11 * scale))
                     .foregroundStyle(secondaryStyle)
                     .monospacedDigit()
             }
