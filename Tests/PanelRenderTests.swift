@@ -6,7 +6,8 @@ import XCTest
 
 /// パネルの一覧を、架空のデータで画像に描き出す。行の割り付けを目で確かめるのに使う。実際の履歴を写さずに済む。
 /// `TEST_RUNNER_FUDA_RENDER_DIR=/path/to/dir` を付けて実行したときだけ動く。
-/// スニペットは `list.png` と `json.png`、履歴は `history.png` と `history-missing.png` を書き出す。
+/// スニペットは `list.png` と `json.png`、履歴は `history.png` と `history-missing.png`、
+/// スニペットの空の状態は `snippets-empty.png` と `snippets-no-matches.png` を書き出す。
 @MainActor
 final class PanelRenderTests: XCTestCase {
     func testRenderSnippetList() async throws {
@@ -89,6 +90,30 @@ final class PanelRenderTests: XCTestCase {
         viewModel.confirmSelection()
         try await Task.sleep(for: .milliseconds(300))
         try write(host, to: dir, name: "history-missing")
+    }
+
+    /// スニペットが 1 つもないときと、検索で見つからないときの空の状態。
+    func testRenderSnippetEmptyStates() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["FUDA_RENDER_DIR"] else { throw XCTSkip("FUDA_RENDER_DIR が未指定") }
+        let container = try PersistenceController.inMemory()
+        let suite = "fuda.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        viewModel.resetForShow(tab: .snippets)
+
+        let host = NSHostingView(rootView: PanelView(viewModel: viewModel))
+        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "snippets-empty")
+
+        _ = try SnippetStore(context: container.mainContext).create(title: "メールの署名", content: "--\n山田 太郎", keyword: "sig")
+        viewModel.reload()
+        viewModel.query = "zzzz"
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "snippets-no-matches")
     }
 
     private func write(_ host: NSView, to dir: String, name: String) throws {
