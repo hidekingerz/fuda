@@ -2,6 +2,27 @@ import Funpon
 import KeyboardShortcuts
 import SwiftUI
 
+/// ヘッダーの右に並ぶアイコンのボタンの中身（並び順、スニペットの追加）。
+/// 色をそろえ、アイコンの周りもクリックできるようにする（#76）。
+/// ボタンの種類（Menu と Button）で色の決まり方が違い、「+」だけ暗く、押せないように見えていた。
+struct HeaderIcon: View {
+    /// クリックできる範囲の 1 辺。アイコンそのもの（約 16pt）より広く取る。
+    static let hitSize: CGFloat = 24
+
+    let systemName: String
+    @State private var isHovered = false
+
+    var body: some View {
+        // 飾りの虫めがね（secondary）より濃くして、押せるものだとわかるようにする。マウスが載ったら、一覧の行と同じように薄く塗る
+        Image(systemName: systemName)
+            .foregroundStyle(.primary)
+            .frame(width: Self.hitSize, height: Self.hitSize)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(isHovered ? 0.08 : 0)))
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+    }
+}
+
 struct PanelView: View {
     @ObservedObject var viewModel: PanelViewModel
     @FocusState private var searchFocused: Bool
@@ -78,9 +99,10 @@ struct PanelView: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down")
+                    HeaderIcon(systemName: "arrow.up.arrow.down")
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel("並び順")
@@ -90,9 +112,9 @@ struct PanelView: View {
                 Button {
                     viewModel.beginNewSnippet()
                 } label: {
-                    Image(systemName: "plus")
+                    HeaderIcon(systemName: "plus")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel("スニペットを追加")
                 .help("スニペットを追加 (⌘N)")
             }
