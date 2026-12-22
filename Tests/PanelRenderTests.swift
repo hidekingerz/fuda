@@ -116,6 +116,37 @@ final class PanelRenderTests: XCTestCase {
         try write(host, to: dir, name: "snippets-no-matches")
     }
 
+    /// アクションの一覧（1 回目の確定の前とあと）と、スニペットのフォーム（エラーあり）。
+    /// `actions.png`、`actions-armed.png`、`form.png` を書き出す。
+    func testRenderActionsAndForm() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["FUDA_RENDER_DIR"] else { throw XCTSkip("FUDA_RENDER_DIR が未指定") }
+        let container = try PersistenceController.inMemory()
+        let suite = "fuda.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
+        viewModel.resetForShow(tab: .actions)
+
+        let host = NSHostingView(rootView: PanelView(viewModel: viewModel))
+        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        try await Task.sleep(for: .milliseconds(300))
+        viewModel.resetForShow(tab: .actions)
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "actions")
+
+        // 取り消せないアクションは、1 回目の確定では実行せず、次の確定で何が起きるかを行に出す
+        viewModel.confirmSelection()
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "actions-armed")
+
+        viewModel.beginNewSnippet()
+        viewModel.saveSnippet(editing: nil, title: "", content: "", keyword: "")
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "form")
+    }
+
     private func write(_ host: NSView, to dir: String, name: String) throws {
         host.layoutSubtreeIfNeeded()
         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

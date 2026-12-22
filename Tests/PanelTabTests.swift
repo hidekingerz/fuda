@@ -160,9 +160,82 @@ final class PanelViewModelTabTests: XCTestCase {
         viewModel.onRunAction = { ran.append($0) }
         viewModel.onConfirm = { _, _ in confirmed = true }
         viewModel.tab = .actions
+        viewModel.moveSelection(by: 1)
         viewModel.confirmSelection(action: .paste)
-        XCTAssertEqual(ran, [.emptyTrash])
+        XCTAssertEqual(ran, [.screenshot])
         XCTAssertFalse(confirmed)
+    }
+
+    /// 取り消せないアクションは、1 回目の確定では実行しない。2 回目で実行する（funpon #30）。
+    func testIrreversibleActionNeedsSecondConfirm() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+        XCTAssertEqual(viewModel.selectedAction, .emptyTrash)
+
+        let start = Date()
+        viewModel.confirmSelection(now: start)
+        XCTAssertEqual(ran, [])
+        XCTAssertEqual(viewModel.armedAction, .emptyTrash)
+
+        viewModel.confirmSelection(now: start.addingTimeInterval(1))
+        XCTAssertEqual(ran, [.emptyTrash])
+        XCTAssertNil(viewModel.armedAction)
+    }
+
+    /// 1 回目の直後に届いた確定では実行しない。1 回のつもりの ⏎ が 2 回届いても、空にしないため。
+    func testSecondConfirmRightAfterTheFirstIsIgnored() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+
+        let start = Date()
+        viewModel.confirmSelection(now: start)
+        viewModel.confirmSelection(now: start.addingTimeInterval(0.1))
+        XCTAssertEqual(ran, [])
+        XCTAssertEqual(viewModel.armedAction, .emptyTrash, "1 回目のあとの状態のまま")
+
+        viewModel.confirmSelection(now: start.addingTimeInterval(PanelViewModel.confirmAgainDelay + 0.1))
+        XCTAssertEqual(ran, [.emptyTrash])
+    }
+
+    /// 取り消せるアクションは、これまでどおり 1 回で実行する。くり返しの間隔も見ない。
+    func testReversibleActionRunsAtOnce() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+        viewModel.moveSelection(by: 1)
+        let start = Date()
+        viewModel.confirmSelection(now: start)
+        viewModel.confirmSelection(now: start)
+        XCTAssertEqual(ran, [.screenshot, .screenshot])
+    }
+
+    /// 選択、検索語、タブを変えるか、開き直したら、1 回目の前に戻す。
+    func testArmedActionIsClearedByMovingAway() {
+        var ran: [QuickAction] = []
+        viewModel.onRunAction = { ran.append($0) }
+        viewModel.tab = .actions
+
+        viewModel.confirmSelection()
+        viewModel.moveSelection(by: 1)
+        XCTAssertNil(viewModel.armedAction)
+        viewModel.moveSelection(by: -1)
+        viewModel.confirmSelection()
+        XCTAssertEqual(ran, [], "選び直したら、また 1 回目から")
+
+        viewModel.query = "ゴミ"
+        XCTAssertNil(viewModel.armedAction)
+
+        viewModel.confirmSelection()
+        viewModel.tab = .history
+        XCTAssertNil(viewModel.armedAction)
+
+        viewModel.tab = .actions
+        viewModel.confirmSelection()
+        viewModel.resetForShow(tab: .actions)
+        XCTAssertNil(viewModel.armedAction)
+        XCTAssertEqual(ran, [])
     }
 
     func testConfirmWithNoActionMatchDoesNothing() {
@@ -295,6 +368,7 @@ final class PanelUndoDeleteTests: XCTestCase {
     private var suiteName: String!
     private var viewModel: PanelViewModel!
     private var notices: [String] = []
+    private var undoOffers: [Bool] = []
 
     override func setUp() async throws {
         container = try PersistenceController.inMemory()
@@ -306,7 +380,11 @@ final class PanelUndoDeleteTests: XCTestCase {
         _ = try SnippetStore(context: container.mainContext).create(title: "署名", content: "--", keyword: nil)
         viewModel = PanelViewModel(context: container.mainContext, defaults: defaults)
         notices = []
-        viewModel.onNotify = { [unowned self] message, _ in notices.append(message) }
+        undoOffers = []
+        viewModel.onNotify = { [unowned self] message, _, offersUndo in
+            notices.append(message)
+            undoOffers.append(offersUndo)
+        }
         viewModel.resetForShow(tab: .history)
     }
 
@@ -323,6 +401,7 @@ final class PanelUndoDeleteTests: XCTestCase {
         viewModel.delete(entry)
         XCTAssertEqual(viewModel.results.map(\.title), ["old"])
         XCTAssertEqual(notices, ["履歴から削除しました（⌘Z で戻せます）"])
+        XCTAssertEqual(undoOffers, [true], "戻し方を知らせた HUD は、パネルを閉じるときに消す")
 
         XCTAssertTrue(viewModel.undo())
         XCTAssertEqual(viewModel.results.map(\.title), ["new", "old"])
@@ -410,6 +489,17 @@ final class PanelRowKeyTests: XCTestCase {
         XCTAssertEqual(viewModel.results.count, 2)
     }
 
+    /// 検索欄に文字があるあいだは、⌘⌫ を検索欄（行頭まで消す）に任せる（funpon #24）。
+    func testDeleteSelectedDoesNothingWhileSearching() {
+        viewModel.query = "te"
+        XCTAssertEqual(viewModel.selectedEntry?.title, "text")
+        XCTAssertFalse(viewModel.deleteSelected())
+        XCTAssertEqual(viewModel.results.count, 1)
+
+        viewModel.query = ""
+        XCTAssertTrue(viewModel.deleteSelected())
+    }
+
     func testDeleteSelectedDoesNothingInActions() {
         viewModel.tab = .actions
         XCTAssertFalse(viewModel.deleteSelected())
@@ -478,6 +568,27 @@ final class PanelDiscardFormTests: XCTestCase {
         viewModel.cancelForm()
         viewModel.beginNewSnippet()
         XCTAssertFalse(viewModel.formIsDirty)
+    }
+
+    /// 未保存の変更があるままパネルを閉じて開き直しても、フォームを残す（funpon #23）。
+    func testReopeningKeepsDraft() {
+        viewModel.formIsDirty = true
+        XCTAssertTrue(viewModel.hasDraft)
+        viewModel.resetForShow()
+        XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: nil))
+        XCTAssertTrue(viewModel.formIsDirty)
+
+        // タブを指定して開いても、下書きを先に出す
+        viewModel.resetForShow(tab: .history)
+        XCTAssertEqual(viewModel.mode, .form(editing: nil, prefill: nil))
+        XCTAssertEqual(viewModel.tab, .snippets)
+    }
+
+    /// 変更のないフォームは、これまでどおり開き直すと一覧に戻る。
+    func testReopeningClosesCleanForm() {
+        XCTAssertFalse(viewModel.hasDraft)
+        viewModel.resetForShow()
+        XCTAssertEqual(viewModel.mode, .list)
     }
 
     /// ⌘, で設定を開く前。変更がなければ、そのままパネルを離れてよい。

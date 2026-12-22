@@ -45,7 +45,7 @@ struct ShortcutSettingsView: View {
             }
             Section("アクション") {
                 ForEach(ShortcutCatalog.actions, id: \.name) { recorder($0) }
-                Text("ショートカットを割り当てると、どのアプリを使っていても実行できます。ゴミ箱を空にするときは確認しません。")
+                Text("ショートカットを割り当てると、どのアプリを使っていても実行できます。ショートカットでゴミ箱を空にするときは、確認しません。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -55,7 +55,8 @@ struct ShortcutSettingsView: View {
 
     /// 記録欄。ほかの欄と同じショートカットは断る。
     private func recorder(_ entry: ShortcutCatalog.Entry) -> some View {
-        KeyboardShortcuts.Recorder("\(entry.label):", name: entry.name)
+        // ラベルは「:」で終えない（funpon の「文言」）
+        KeyboardShortcuts.Recorder(entry.label, name: entry.name)
             .shortcutValidation { ShortcutCatalog.validate($0, for: entry.name) }
     }
 }
@@ -117,7 +118,7 @@ struct HistorySettingsView: View {
         .alert("貼り付けの記録を消去できませんでした", isPresented: $clearFailed) {
             Button("閉じる", role: .cancel) {}
         } message: {
-            Text("もう一度お試しください。続くときは fuda を再起動してください。")
+            Text(PanelViewModel.retryAdvice)
         }
     }
 
@@ -175,18 +176,22 @@ enum SettingsNumber {
 }
 
 struct PermissionSettingsView: View {
-    @State private var accessibilityTrusted = AccessibilityPermission.isTrusted
+    /// メニューバーのメニューと同じ、観測できる状態を読む。タブの中で別に OS へ聞かない（funpon の「設定ウインドウのタブ」）。
+    /// システム設定と並べて許可したときに、fuda の窓を押さなくても表示が変わる。
+    let accessibility: AccessibilityStatus
+
+    static let trustedText = "アクセシビリティ権限: 許可済み"
+    static let untrustedText = "アクセシビリティ権限: 未許可"
 
     var body: some View {
         Form {
             Section("アクセシビリティ") {
-                HStack {
-                    Image(systemName: accessibilityTrusted ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(accessibilityTrusted ? .green : .red)
-                    Text(accessibilityTrusted ? "アクセシビリティ: 許可済み" : "アクセシビリティ: 未許可")
-                    Spacer()
-                    if !accessibilityTrusted {
-                        Button("システム設定を開く") { AccessibilityPermission.openSystemSettings() }
+                // 文言は「項目名: 今の状態」。メニューバーのメニューと同じ文言にする
+                if accessibility.isTrusted {
+                    StatusRow(Self.trustedText, state: .met)
+                } else {
+                    StatusRow(Self.untrustedText, state: .unmet, actionLabel: "システム設定を開く") {
+                        AccessibilityPermission.openSystemSettings()
                     }
                 }
                 Text("「貼り付け」（元のアプリへの ⌘V 送信）にだけ必要です。「コピーのみ」では使いません。")
@@ -195,14 +200,5 @@ struct PermissionSettingsView: View {
             }
         }
         .funponSettingsForm()
-        // 設定ウインドウは閉じても中身を持ち続けるので、タイマーで見張らない。
-        // システム設定で許可して fuda に戻ったとき（前面に来た、ウインドウがキーになった）に確かめる。
-        .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
-    }
-
-    private func refresh() {
-        accessibilityTrusted = AccessibilityPermission.isTrusted
     }
 }

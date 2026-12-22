@@ -14,7 +14,13 @@ final class SettingsRenderTests: XCTestCase {
         try await render(GeneralSettingsView(), to: dir, name: "settings-general")
         try await render(ShortcutSettingsView(), to: dir, name: "settings-shortcuts")
         try await render(HistorySettingsView(), to: dir, name: "settings-history")
-        try await render(PermissionSettingsView(), to: dir, name: "settings-permissions")
+        try await render(
+            PermissionSettingsView(accessibility: AccessibilityStatus(readTrust: { true })), to: dir, name: "settings-permissions"
+        )
+        try await render(
+            PermissionSettingsView(accessibility: AccessibilityStatus(readTrust: { false })),
+            to: dir, name: "settings-permissions-untrusted"
+        )
     }
 
     private func render<Content: View>(_ view: Content, to dir: String, name: String) async throws {

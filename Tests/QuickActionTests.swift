@@ -16,7 +16,11 @@ final class QuickActionTests: XCTestCase {
         for action in QuickAction.allCases {
             XCTAssertFalse(action.detail.isEmpty)
         }
-        XCTAssertEqual(QuickAction.emptyTrash.detail, "Finder のゴミ箱を確認なしで空にします")
+        XCTAssertEqual(QuickAction.emptyTrash.detail, "Finder のゴミ箱を空にします。取り消せません。")
+        XCTAssertTrue(QuickAction.emptyTrash.isIrreversible)
+        XCTAssertEqual(QuickAction.emptyTrash.confirmPrompt, "もう一度 ⏎ で空にします")
+        XCTAssertFalse(QuickAction.screenshot.isIrreversible)
+        XCTAssertNil(QuickAction.screenshot.confirmPrompt)
     }
 
     func testShortcutNamesAreUniqueAndPrefixed() {

@@ -60,7 +60,8 @@ enum PasteService {
     static func paste(_ entry: PanelEntry, into app: NSRunningApplication?) -> Bool {
         copyToPasteboard(entry)
         guard AccessibilityPermission.isTrusted else {
-            AccessibilityPermission.showGuideAlert()
+            // 起動時には権限を求めない。初めて貼り付けるときに、ここで求める
+            AccessibilityPermission.guideForPaste()
             return false
         }
         if let app, !app.isActive {

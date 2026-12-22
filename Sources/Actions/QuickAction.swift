@@ -24,9 +24,26 @@ enum QuickAction: String, CaseIterable, Identifiable {
     /// パネルの一覧の 2 行目に出す説明。取り消せない操作なら、そのことが分かるように書く。
     var detail: String {
         switch self {
-        case .emptyTrash: "Finder のゴミ箱を確認なしで空にします"
+        case .emptyTrash: "Finder のゴミ箱を空にします。取り消せません。"
         case .screenshot: "範囲やウインドウを選んで、画像を保存します"
         case .screenRecording: "範囲を選んで動画を撮ります。メニューバーの停止ボタンで止めます。"
+        }
+    }
+
+    /// 取り消せないか。取り消せないアクションは、パネルの一覧から実行するときに確定を 2 回求める。
+    /// グローバルなショートカットからは 1 回で実行する（キーを割り当てたのは利用者なので）。
+    var isIrreversible: Bool {
+        switch self {
+        case .emptyTrash: true
+        case .screenshot, .screenRecording: false
+        }
+    }
+
+    /// 1 回目の確定のあとに、行に出す文言。次の確定で何が起きるかを書く。
+    var confirmPrompt: String? {
+        switch self {
+        case .emptyTrash: "もう一度 ⏎ で空にします"
+        case .screenshot, .screenRecording: nil
         }
     }
 

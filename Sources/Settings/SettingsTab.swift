@@ -25,14 +25,19 @@ enum SettingsTab: CaseIterable {
         }
     }
 
+    /// ツールバーでの番号。`SettingsWindow.show(tab:)` に渡す。
+    var index: Int {
+        Self.allCases.firstIndex(of: self)!
+    }
+
     /// タブの中身。
     @MainActor @ViewBuilder
-    var content: some View {
+    func content(accessibility: AccessibilityStatus) -> some View {
         switch self {
         case .general: GeneralSettingsView()
         case .shortcuts: ShortcutSettingsView()
         case .history: HistorySettingsView()
-        case .permissions: PermissionSettingsView()
+        case .permissions: PermissionSettingsView(accessibility: accessibility)
         }
     }
 }

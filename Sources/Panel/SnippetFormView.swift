@@ -24,6 +24,28 @@ struct SnippetFormView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            fields
+            Divider()
+            // フォームを開いているあいだも、キーをフッターに出す。件数は出さない（funpon の「フッター」）
+            Footer(count: nil) {
+                KeyHint(key: "⌘S", label: "保存")
+                KeyHint(key: "esc", label: "キャンセル")
+            }
+        }
+        .onAppear { titleFocused = true }
+        .onChange(of: [title, content, keyword]) { _, values in
+            viewModel.formIsDirty = values != initialValues
+        }
+        .confirmationDialog("変更を破棄しますか？", isPresented: $viewModel.confirmingDiscard) {
+            Button("破棄", role: .destructive) { viewModel.cancelForm() }
+            Button("編集を続ける", role: .cancel) {}
+        } message: {
+            Text("このスニペットに書いた内容は保存されません。")
+        }
+    }
+
+    private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(heading)
                 .font(.system(size: 15 * scale, weight: .semibold))
@@ -55,9 +77,8 @@ struct SnippetFormView: View {
             }
 
             if let message = viewModel.errorMessage {
-                Text(message)
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(.red)
+                PanelError(message: message)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
             }
 
             HStack {
@@ -78,16 +99,7 @@ struct SnippetFormView: View {
             }
         }
         .padding(14)
-        .onAppear { titleFocused = true }
-        .onChange(of: [title, content, keyword]) { _, values in
-            viewModel.formIsDirty = values != initialValues
-        }
-        .confirmationDialog("変更を破棄しますか？", isPresented: $viewModel.confirmingDiscard) {
-            Button("破棄", role: .destructive) { viewModel.cancelForm() }
-            Button("編集を続ける", role: .cancel) {}
-        } message: {
-            Text("このスニペットに書いた内容は保存されません。")
-        }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     /// 開いたときの内容。これと違えば変更ありとみなす。

@@ -2,13 +2,6 @@ import Funpon
 import KeyboardShortcuts
 import SwiftUI
 
-/// 札の色。アプリアイコンの藍と生成りに合わせる。
-enum FudaColor {
-    /// アイコン背景のグラデーション上端の藍。ダークモードでも沈まない明るさにする。
-    static let indigo = Color(red: 0.24, green: 0.30, blue: 0.52)
-    static let cream = Color(red: 0.96, green: 0.93, blue: 0.85)
-}
-
 struct PanelView: View {
     @ObservedObject var viewModel: PanelViewModel
     @FocusState private var searchFocused: Bool
@@ -36,16 +29,19 @@ struct PanelView: View {
             header
             Divider()
             if let match = viewModel.otherTabMatch {
-                otherTabHint(match)
+                // ⇥ で移る先がそのタブのときだけ、⇥ のヒントを出す
+                OtherTabHint(
+                    tabLabel: match.tab.label, count: match.count, isOnlyMatch: viewModel.itemCount == 0,
+                    showsKey: match.tab == viewModel.tab.next
+                ) {
+                    viewModel.tab = match.tab
+                }
             }
             if let message = viewModel.errorMessage {
-                Text(message)
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(.red)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
+                PanelError(message: message)
             }
             content
+                .funponAnnouncesSelection(selectionAnnouncement)
             Divider()
             footer
         }
@@ -60,12 +56,14 @@ struct PanelView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            TabSwitcher(selection: $viewModel.tab)
+            // 選択中のタブは、選択行と同じ色になる。札の藍は AccentColor に入れてある
+            TabSwitcher(PanelTab.allCases.map { .init($0, label: $0.label) }, selection: $viewModel.tab)
+                .help("⇥ で切り替え")
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
             TextField("\(viewModel.tab.label)を検索", text: $viewModel.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16 * scale))
+                .funponFont(.search)
                 .focused($searchFocused)
                 .onSubmit { viewModel.confirmSelection() }
             if !viewModel.tab.sortOrders.isEmpty {
@@ -103,26 +101,14 @@ struct PanelView: View {
         .padding(.vertical, 10)
     }
 
-    /// 今のモードで見つからなくても、ほかのモードにあることを知らせる。
-    private func otherTabHint(_ match: (tab: PanelTab, count: Int)) -> some View {
-        Button {
-            viewModel.tab = match.tab
-        } label: {
-            HStack(spacing: 6) {
-                Text("\(match.tab.label)\(viewModel.itemCount == 0 ? "に" : "にも") \(match.count) 件あります")
-                if match.tab == viewModel.tab.next {
-                    KeyHint(key: "⇥", label: "切り替え")
-                }
-                Spacer()
-            }
-            .font(.system(size: 11 * scale))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(FudaColor.indigo.opacity(0.08))
-            .contentShape(Rectangle())
+    /// 選択が動いたときに VoiceOver で読み上げる文言。フォーカスは検索欄に残るので、選んだ行は知らせないと読まれない。
+    /// 取り消せないアクションの 1 回目の確定のあとは、次の確定で何が起きるかを読み上げる。
+    private var selectionAnnouncement: String? {
+        if viewModel.tab == .actions {
+            guard let action = viewModel.selectedAction else { return nil }
+            return viewModel.armedAction == action ? action.confirmPrompt : action.label
         }
-        .buttonStyle(.plain)
+        return viewModel.selectedEntry?.title
     }
 
     // MARK: - 本体
@@ -206,7 +192,10 @@ struct PanelView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(viewModel.actionResults.enumerated()), id: \.element) { index, action in
-                        ActionRow(action: action, isSelected: index == viewModel.selectedIndex)
+                        ActionRow(
+                            action: action, isSelected: index == viewModel.selectedIndex,
+                            isArmed: viewModel.armedAction == action
+                        )
                             .id(action)
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2) {
@@ -242,6 +231,10 @@ struct PanelView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(viewModel.results.enumerated()), id: \.element.id) { index, entry in
+                        // 見出しは選択の対象にしない。↑↓ は results の番号で動くので、見出しを飛ばす
+                        if let title = sectionTitles[index] {
+                            SectionHeader(title)
+                        }
                         row(index, entry)
                             .id(entry.id)
                             .contentShape(Rectangle())
@@ -287,68 +280,69 @@ struct PanelView: View {
         }
     }
 
+    /// 行の前に出す、まとまりの見出し（行の番号 → 見出し）。
+    private var sectionTitles: [Int: String] {
+        guard viewModel.tab == .history else { return [:] }
+        return PanelSections.titles(isPinned: viewModel.results.map(\.isPinned), query: viewModel.query)
+    }
+
     // MARK: - フッター
 
+    /// フッターは 1 行に収める。収まらないときは「esc 閉じる」を外す（funpon の「フッター」）。
     private var footer: some View {
-        HStack(spacing: 14) {
+        ViewThatFits(in: .horizontal) {
+            footer(showsClose: true)
+            footer(showsClose: false)
+        }
+    }
+
+    private func footer(showsClose: Bool) -> some View {
+        Footer(count: viewModel.itemCount, status: sortStatus) {
             if viewModel.tab == .actions {
                 KeyHint(key: "⏎", label: "実行")
             } else {
                 KeyHint(key: "⏎", label: enterAction.shortLabel)
                 KeyHint(key: "⇧⏎", label: enterAction.alternate.shortLabel)
             }
+            // 補助操作は、そのタブでいちばん使う 1 つだけを出す
+            if viewModel.tab == .history {
+                KeyHint(key: "⌘P", label: viewModel.selectedEntry?.isPinned == true ? "ピンを外す" : "ピン留め")
+            }
             if viewModel.tab == .snippets {
                 KeyHint(key: "⌘N", label: "追加")
                 KeyHint(key: "⌘E", label: "編集")
             }
-            KeyHint(key: "⇥", label: viewModel.tab.next.label)
-            KeyHint(key: "esc", label: "閉じる")
-            Spacer()
-            if viewModel.sortOrder != viewModel.tab.defaultSort {
-                Text(viewModel.sortOrder.label(in: viewModel.tab))
-                    .foregroundStyle(.secondary)
+            KeyHint.nextTab(viewModel.tab.next.label)
+            if showsClose {
+                KeyHint(key: "esc", label: "閉じる")
             }
-            Text("\(viewModel.itemCount) 件")
-                .foregroundStyle(.secondary)
         }
-        .font(.system(size: 11 * scale))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 並び順が既定と違うときだけ、件数の前に並び順の名前を出す。
+    private var sortStatus: String? {
+        viewModel.sortOrder != viewModel.tab.defaultSort ? viewModel.sortOrder.label(in: viewModel.tab) : nil
     }
 }
 
-// MARK: - モード切り替え
+/// 履歴の一覧の、まとまりの見出し。
+enum PanelSections {
+    static let pinned = "ピン留め"
+    static let others = "履歴"
 
-/// 履歴とスニペットを切り替えるタブ。選択中は札の藍と生成りで塗る。
-private struct TabSwitcher: View {
-    @Environment(\.funponTextScale) private var scale
-    @Binding var selection: PanelTab
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(PanelTab.allCases) { tab in
-                let isSelected = selection == tab
-                Button {
-                    selection = tab
-                } label: {
-                    Text(tab.label)
-                        .font(.system(size: 12 * scale, weight: isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected ? FudaColor.cream : Color.secondary)
-                        .padding(.horizontal, 8 * scale)
-                        .padding(.vertical, 3 * scale)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(isSelected ? FudaColor.indigo : Color.clear)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-            }
+    /// 行の前に出す見出し（行の番号 → 見出し）。
+    ///
+    /// 出すのは、検索欄が空で、ピン留めした行が先頭にまとまっていて、それ以外の行もあるときだけ
+    /// （funpon の「一覧の行」。検索中は一致した順に並ぶので出さない。まとまりが 1 つなら出さない）。
+    /// 並び順によっては、ピン留めした行が先頭にまとまらない。そのときも出さない。
+    static func titles(isPinned: [Bool], query: String) -> [Int: String] {
+        guard query.isEmpty else { return [:] }
+        let pinnedCount = isPinned.prefix(while: { $0 }).count
+        guard pinnedCount > 0, pinnedCount < isPinned.count, !isPinned.dropFirst(pinnedCount).contains(true) else {
+            return [:]
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7).fill(.quaternary))
-        .help("⇥ で切り替え")
+        return [0: pinned, pinnedCount: others]
     }
 }
 
@@ -360,47 +354,48 @@ private struct HistoryRow: View {
     let isSelected: Bool
     let usageCount: Int
 
+    /// 確定できない行（実体が消えたファイル）は、見出しとアイコンだけを薄くする。
+    /// 理由の「見つかりません」は薄くしない（funpon の「一覧の行」。行全体を薄くすると、理由がいちばん読みにくくなる）。
+    private var dimming: Double { entry.isPastable ? 1 : 0.5 }
+
     var body: some View {
         HStack(spacing: 10) {
             icon
                 .frame(width: (entry.isImage ? 48 : 16) * scale)
+                .opacity(dimming)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title.isEmpty ? "(空白)" : entry.title)
                     .lineLimit(1)
-                    .font(.system(size: 13 * scale))
+                    .funponFont(.rowTitle)
                 if let subtitle = entry.subtitle {
                     Text(subtitle)
                         .lineLimit(1)
-                        .font(.system(size: 11 * scale))
-                        .foregroundStyle(secondaryStyle)
+                        .funponFont(.rowDetail)
+                        .foregroundStyle(.funponSecondary)
                 }
             }
+            .opacity(dimming)
             Spacer()
             if usageCount > 0 {
                 Text("×\(usageCount)")
-                    .font(.system(size: 11 * scale, design: .rounded))
-                    .foregroundStyle(secondaryStyle)
+                    .funponFont(.rowDetail, design: .rounded)
+                    .foregroundStyle(.funponSecondary)
                     .help("貼り付け回数")
             }
             if !entry.isPastable {
                 Text("見つかりません")
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(secondaryStyle)
+                    .funponFont(.rowDetail)
+                    .foregroundStyle(.funponSecondary)
             }
             if let createdAt = entry.historyItem?.createdAt {
                 Text(RelativeTime.text(for: createdAt))
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(secondaryStyle)
+                    .funponFont(.rowDetail)
+                    .foregroundStyle(.funponSecondary)
                     .monospacedDigit()
             }
         }
-        .foregroundStyle(isSelected ? .white : .primary)
-        .opacity(entry.isPastable ? 1 : 0.5)
+        // 選択中の文字色は funponRowBackground が決める。行の中で白などの色を直接指定しない
         .funponRowBackground(isSelected: isSelected)
-    }
-
-    private var secondaryStyle: Color {
-        isSelected ? .white.opacity(0.8) : .secondary
     }
 
     @ViewBuilder
@@ -418,7 +413,7 @@ private struct HistoryRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(.quaternary))
         } else {
             Image(systemName: entry.isPinned ? "pin.fill" : "doc.on.clipboard")
-                .foregroundStyle(isSelected ? .white : .secondary)
+                .foregroundStyle(.funponSecondary)
         }
     }
 }
@@ -427,36 +422,37 @@ private struct ActionRow: View {
     @Environment(\.funponTextScale) private var scale
     let action: QuickAction
     let isSelected: Bool
+    /// 取り消せないアクションの 1 回目の確定を済ませたか。次の確定で何が起きるかを、説明の代わりに出す。
+    let isArmed: Bool
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: action.symbolName)
-                .foregroundStyle(isSelected ? .white : .secondary)
+                .foregroundStyle(.funponSecondary)
                 .frame(width: 16 * scale)
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.label)
                     .lineLimit(1)
-                    .font(.system(size: 13 * scale))
-                // 「確認なしで」などの注意が切れて読めないと意味がないので、2 行まで折り返す
-                Text(action.detail)
-                    .lineLimit(2)
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
+                    .funponFont(.rowTitle)
+                if isArmed, let prompt = action.confirmPrompt {
+                    Text(prompt)
+                        .lineLimit(2)
+                        .funponFont(.rowDetail, weight: .semibold)
+                } else {
+                    // 「取り消せません」などの注意が切れて読めないと意味がないので、2 行まで折り返す
+                    Text(action.detail)
+                        .lineLimit(2)
+                        .funponFont(.rowDetail)
+                        .foregroundStyle(.funponSecondary)
+                }
             }
             Spacer()
+            // 割当キーがない行には、何も出さない（funpon の「一覧の行」）
             if let shortcut = KeyboardShortcuts.getShortcut(for: action.shortcutName) {
-                Text(shortcut.description)
-                    .font(.system(size: 11 * scale, design: .rounded))
-                    .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
+                KeyChip(label: shortcut.description, isSelected: isSelected)
                     .help("割り当て済みのショートカット")
-            } else {
-                Text("未割り当て")
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
-                    .help("設定の「ショートカット」で割り当てられます")
             }
         }
-        .foregroundStyle(isSelected ? .white : .primary)
         .funponRowBackground(isSelected: isSelected)
         .help(action.detail)
     }
@@ -474,9 +470,10 @@ private struct SnippetRow: View {
             entry.keywords, query: query, budget: SnippetKeywords.budget(forTitle: entry.title)
         )
         HStack(spacing: 6) {
+            // 利用者が名前を付けた項目なので、見出しは semibold（funpon の「一覧の行」）
             Text(entry.title)
                 .lineLimit(1)
-                .font(.system(size: 13 * scale, weight: .semibold))
+                .funponFont(.rowTitle, weight: .semibold)
             Spacer(minLength: 4)
             if !badges.shown.isEmpty {
                 HStack(spacing: 4) {
@@ -494,7 +491,6 @@ private struct SnippetRow: View {
                 .layoutPriority(1)
             }
         }
-        .foregroundStyle(isSelected ? .white : .primary)
         .funponRowBackground(isSelected: isSelected)
     }
 }
@@ -552,7 +548,7 @@ private struct SnippetPreview: View {
                         Text("\(usageCount) 回使用")
                     }
                 }
-                .font(.system(size: 11 * scale))
+                .funponFont(.rowDetail)
                 .foregroundStyle(.secondary)
                 Divider()
                 ScrollView {

@@ -14,6 +14,7 @@ final class PanelViewModel: ObservableObject {
     @Published var query: String = "" {
         didSet {
             errorMessage = nil
+            armedAction = nil
             applyFilter(resetSelection: true)
         }
     }
@@ -23,6 +24,7 @@ final class PanelViewModel: ObservableObject {
         didSet {
             guard tab != oldValue else { return }
             errorMessage = nil
+            armedAction = nil
             if tab != .actions {
                 defaults.set(tab.rawValue, forKey: PanelTab.defaultsKey)
             }
@@ -34,7 +36,23 @@ final class PanelViewModel: ObservableObject {
     @Published private(set) var actionResults: [QuickAction] = []
     /// 検索中に、ほかのモードで一致するもの。⇥ で次に来るモードを優先する。
     @Published private(set) var otherTabMatch: (tab: PanelTab, count: Int)?
-    @Published var selectedIndex: Int = 0
+    @Published var selectedIndex: Int = 0 {
+        didSet {
+            if selectedIndex != oldValue { armedAction = nil }
+        }
+    }
+    /// 1 回目の確定を済ませた、取り消せないアクション。次の確定で実行する（funpon の「破壊的な操作」）。
+    /// 選択、検索語、タブを変えるか、パネルを開き直したら nil に戻す。
+    @Published private(set) var armedAction: QuickAction? {
+        didSet {
+            if armedAction == nil { armedAt = nil }
+        }
+    }
+    /// 1 回目の確定の時刻。
+    private var armedAt: Date?
+    /// 1 回目の確定から、2 回目の確定を受けるまでの最短の時間。
+    /// 1 回のつもりの ⏎ が 2 回届いても（押し直し、チャタリング）、実行しないため。
+    static let confirmAgainDelay: TimeInterval = 0.4
     @Published var mode: Mode = .list
     /// スニペットのフォームで、開いたときから内容が変わっているか。フォームが知らせる。
     @Published var formIsDirty = false
@@ -53,8 +71,9 @@ final class PanelViewModel: ObservableObject {
     var onRunAction: ((QuickAction) -> Void)?
     /// Esc で閉じるときに呼ばれる。
     var onDismiss: (() -> Void)?
-    /// 結果を HUD で知らせるときに呼ばれる。文言と SF Symbol の名前を渡す。
-    var onNotify: ((String, String) -> Void)?
+    /// 結果を HUD で知らせるときに呼ばれる。文言、SF Symbol の名前、⌘Z での戻し方を知らせているかを渡す。
+    /// 戻し方を知らせた HUD は、パネルを閉じたときに消す（閉じたら取り消せないため）。
+    var onNotify: ((_ message: String, _ symbolName: String, _ offersUndo: Bool) -> Void)?
 
     /// パネルの中の取り消し。パネルを閉じたら空にする（閉じたら取り消せない）。
     let undoManager = UndoManager()
@@ -134,14 +153,28 @@ final class PanelViewModel: ObservableObject {
         }
     }
 
+    /// フォームに未保存の変更が残っているか。残っていれば、パネルを開き直してもフォームを閉じない。
+    var hasDraft: Bool {
+        if case .form = mode { return formIsDirty }
+        return false
+    }
+
     /// パネルを開く直前に呼ぶ。tab を渡すとそのモードで開き、省略すると前回のモードのまま。
+    ///
+    /// フォームに未保存の変更があれば、フォームをそのまま残す（funpon の「開く・閉じる」。未保存の変更は、どの閉じ方でも消さない）。
+    /// 呼び出しのショートカットをもう一度押したときと、キーを失ったときは、確認を出さずに閉じるので、ここで下書きを消さない。
     func resetForShow(tab: PanelTab? = nil) {
         commitDeletions()
+        confirmingDiscard = false
+        armedAction = nil
+        guard !hasDraft else {
+            reload()
+            return
+        }
         query = ""
         if let tab { self.tab = tab }
         mode = .list
         formIsDirty = false
-        confirmingDiscard = false
         errorMessage = nil
         reload()
         selectedIndex = 0
@@ -209,9 +242,23 @@ final class PanelViewModel: ObservableObject {
 
     /// 選択中の項目を確定する。action を省略すると設定された Enter の動作。
     /// アクションモードでは action に関係なく、選択中のアクションを実行する。
-    func confirmSelection(action: ConfirmAction? = nil) {
+    ///
+    /// 取り消せないアクションは、1 回目の確定では実行せず、行に「もう一度 ⏎ で…」と出す。2 回目の確定で実行する。
+    /// 検索すると先頭の行が選ばれるので、名前を読まずに押した ⏎ で実行しないため。
+    func confirmSelection(action: ConfirmAction? = nil, now: Date = .now) {
         if tab == .actions {
-            if let quickAction = selectedAction { onRunAction?(quickAction) }
+            guard let quickAction = selectedAction else { return }
+            if quickAction.isIrreversible {
+                guard armedAction == quickAction, let armedAt else {
+                    armedAction = quickAction
+                    armedAt = now
+                    return
+                }
+                // 1 回目の直後の確定は受けない。行の「もう一度 ⏎ で…」を読む間がないため
+                guard now.timeIntervalSince(armedAt) >= Self.confirmAgainDelay else { return }
+            }
+            armedAction = nil
+            onRunAction?(quickAction)
             return
         }
         guard let entry = selectedEntry else { return }
@@ -231,7 +278,7 @@ final class PanelViewModel: ObservableObject {
     }
 
     /// 失敗の続きに添える、次にすること。
-    static let retryAdvice = "もう一度お試しください。続くときは fuda を再起動してください。"
+    static let retryAdvice = "もう一度試してください。続くときは fuda を再起動してください。"
 
     /// 何ができなかったかと次にすることを画面に出し、システムのエラー文はログにだけ残す。
     /// SwiftData のエラー文は英語のことがあり、読んでも次にすることが分からないため。
@@ -245,8 +292,12 @@ final class PanelViewModel: ObservableObject {
     // MARK: - 選択中の項目へのキー操作（⌘⌫、⌘P、⌘S）
 
     /// ⌘⌫。選択中の履歴かスニペットを消す（⌘Z で戻せる）。消したら true。
+    ///
+    /// 検索欄に文字があるあいだは消さずに false を返し、検索欄の ⌘⌫（行頭まで消す）に任せる。
+    /// どのタブでも同じにする（funpon の「検索欄と重なるキー」）。
     @discardableResult
     func deleteSelected() -> Bool {
+        guard query.isEmpty else { return false }
         guard tab != .actions, let entry = selectedEntry else { return false }
         delete(entry)
         return true
@@ -274,7 +325,7 @@ final class PanelViewModel: ObservableObject {
         undoManager.registerUndo(withTarget: self) { $0.restore(entry) }
         undoManager.setActionName(entry.isSnippet ? "スニペットの削除" : "履歴の削除")
         applyFilter(resetSelection: false)
-        onNotify?(Self.deletedMessage(for: entry), "trash")
+        onNotify?(Self.deletedMessage(for: entry), "trash", true)
     }
 
     static func deletedMessage(for entry: PanelEntry) -> String {
@@ -334,7 +385,7 @@ final class PanelViewModel: ObservableObject {
             }
         }
         if failed {
-            onNotify?("削除できませんでした。もう一度お試しください。", "xmark.circle")
+            onNotify?("削除できませんでした。もう一度試してください。", "xmark.circle", false)
         }
     }
 
