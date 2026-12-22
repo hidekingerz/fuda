@@ -143,26 +143,25 @@ struct PanelView: View {
                 }
             }
         case .snippets:
-            HStack(spacing: 0) {
-                Group {
-                    if viewModel.results.isEmpty {
-                        emptyState
-                    } else {
-                        resultList { index, entry in
-                            SnippetRow(
-                                entry: entry,
-                                isSelected: index == viewModel.selectedIndex,
-                                query: viewModel.query
-                            )
-                        }
+            // 一覧が空なら、選ぶものがないのでプレビューの列は出さず、空の状態を全幅で 1 つ出す（#69）
+            if viewModel.results.isEmpty {
+                emptyState
+            } else {
+                HStack(spacing: 0) {
+                    resultList { index, entry in
+                        SnippetRow(
+                            entry: entry,
+                            isSelected: index == viewModel.selectedIndex,
+                            query: viewModel.query
+                        )
                     }
+                    .frame(width: TextSize.panelBaseSize.width * scale * 0.4)
+                    Divider()
+                    SnippetPreview(
+                        entry: viewModel.selectedEntry,
+                        usageCount: viewModel.selectedEntry.map(viewModel.usageCount(for:)) ?? 0
+                    )
                 }
-                .frame(width: TextSize.panelBaseSize.width * scale * 0.4)
-                Divider()
-                SnippetPreview(
-                    entry: viewModel.selectedEntry,
-                    usageCount: viewModel.selectedEntry.map(viewModel.usageCount(for:)) ?? 0
-                )
             }
         case .actions:
             if viewModel.actionResults.isEmpty {
@@ -187,7 +186,8 @@ struct PanelView: View {
     private var emptyMessage: String {
         switch viewModel.tab {
         case .history: "コピーした内容がここに並びます"
-        case .snippets: "よく使う文を登録しておくと、すぐ貼り付けられます。⌘N で追加できます。"
+        // 既定の確定は「コピーのみ」なので、「貼り付けられます」とは書かない
+        case .snippets: "よく使う文を登録しておくと、すぐ呼び出せます。⌘N で追加できます。"
         case .actions: ""
         }
     }
@@ -563,10 +563,8 @@ private struct SnippetPreview: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            Text("スニペットを選ぶと内容を表示します")
-                .font(.system(size: 12 * scale))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 一覧に行があれば、どれかが選ばれている。削除の直後などに選択が外れたあいだだけ、何も出さない
+            Color.clear
         }
     }
 }
