@@ -1,4 +1,5 @@
 import AppKit
+import Funpon
 import ApplicationServices
 
 /// Accessibility（アクセシビリティ）権限の確認とシステム設定への誘導。
@@ -43,6 +44,38 @@ enum AccessibilityPermission {
         let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
         NSWorkspace.shared.open(url)
     }
+
+    /// システムの確認を出したことがあるかを覚えておくキー。
+    static let requestedKey = "accessibilityRequested"
+
+    /// 貼り付けようとして未許可だったときの案内。
+    enum Guide: Equatable {
+        /// システムの確認（「fuda がこのコンピュータを制御することを求めています」）を出す。初めてのときだけ。
+        /// システムの確認を出すと、システム設定のアクセシビリティの一覧に fuda が入る。
+        case systemPrompt
+        /// fuda の案内（内容はコピー済みであることと、許可の手順）を出す。2 回目から。
+        case guideAlert
+
+        static func next(hasRequestedBefore: Bool) -> Guide {
+            hasRequestedBefore ? .guideAlert : .systemPrompt
+        }
+    }
+
+    /// 貼り付けようとして未許可だったときに呼ぶ。初めてならシステムの確認を出し、2 回目からは fuda の案内を出す。
+    /// 2 つを同時には出さない。
+    static func guideForPaste(defaults: UserDefaults = .standard) {
+        switch Guide.next(hasRequestedBefore: defaults.bool(forKey: requestedKey)) {
+        case .systemPrompt:
+            defaults.set(true, forKey: requestedKey)
+            requestIfNeeded()
+            // システムの確認は、内容がコピー済みであることを言わない。HUD で足す
+            AppHUD.shared.show(copiedInsteadMessage, style: .partial)
+        case .guideAlert:
+            showGuideAlert()
+        }
+    }
+
+    static let copiedInsteadMessage = "コピーしました\n貼り付けるには、アクセシビリティ権限を許可してください"
 
     /// 未許可のときに案内ダイアログを出す。
     static func showGuideAlert() {

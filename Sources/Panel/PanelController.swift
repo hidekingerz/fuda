@@ -12,6 +12,8 @@ final class PanelController {
     private var previousApp: NSRunningApplication?
     /// 開いた時刻。閉じているときは nil。開いた直後のキーの喪失を見分けるのに使う。
     private var shownAt: Date?
+    /// ⌘Z での戻し方を知らせている HUD。パネルを閉じたら取り消せないので、閉じるときに消す。
+    private var undoNotice: HUD.Presentation?
 
     /// 開いてからこの秒数のうちにキーを失ったら、利用者の操作ではなく、ほかのアプリの切り替えとみなす。
     static let reclaimKeyGrace: TimeInterval = 0.5
@@ -27,7 +29,10 @@ final class PanelController {
 
         viewModel.onConfirm = { [weak self] entry, action in self?.confirm(entry, action: action) }
         viewModel.onDismiss = { [weak self] in self?.hide() }
-        viewModel.onNotify = { message, symbolName in AppHUD.shared.show(message, symbolName: symbolName) }
+        viewModel.onNotify = { [weak self] message, symbolName, offersUndo in
+            let presentation = AppHUD.shared.show(message, symbolName: symbolName)
+            if offersUndo { self?.undoNotice = presentation }
+        }
         // 失敗時のアラートがパネルの陰に隠れないよう、閉じてから実行する
         viewModel.onRunAction = { [weak self] action in
             self?.hide()
@@ -79,10 +84,16 @@ final class PanelController {
     }
 
     /// 閉じたら削除を確定する（閉じたら取り消せない）。
+    /// フォームの未保存の変更は消さない。次に開いたときに、下書きの入ったフォームを出す（`resetForShow`）。
     func hide() {
         shownAt = nil
         removeKeyMonitor()
         panel.orderOut(nil)
+        // 「⌘Z で戻せます」を出したまま閉じると、利用者が押した ⌘Z が元のアプリに届く。取り消せなくなるので消す。
+        if let undoNotice {
+            AppHUD.shared.hide(undoNotice)
+            self.undoNotice = nil
+        }
         viewModel.commitDeletions()
     }
 

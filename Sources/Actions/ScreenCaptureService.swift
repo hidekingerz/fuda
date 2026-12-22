@@ -1,4 +1,5 @@
 import AppKit
+import Funpon
 
 /// macOS の screencapture で、⌘⇧5 と同じツールバーを開く。
 /// 保存先や撮影前のタイマーなどは、ツールバーの「オプション」で選んだ macOS の設定に従う。
@@ -55,13 +56,9 @@ enum ScreenCaptureService {
     @MainActor
     private static func report(_ error: Error) {
         NSLog("screencapture を起動できませんでした: \(error)")
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "スクリーンショットのツールを開けませんでした"
-        alert.informativeText = "⌘⇧5 で開いてください"
-        alert.addButton(withTitle: "閉じる")
-        // LSUIElement アプリなので、前面に出してからアラートを出す
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        // 利用者が選ぶものがない失敗なので、アラートではなく HUD で知らせる（funpon の「失敗の知らせ方」）
+        AppHUD.shared.show(failedMessage, style: .failure)
     }
+
+    static let failedMessage = "スクリーンショットのツールを開けませんでした\n⌘⇧5 で開いてください"
 }
