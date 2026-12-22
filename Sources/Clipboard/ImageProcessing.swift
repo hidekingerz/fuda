@@ -67,6 +67,22 @@ enum ImageProcessing {
         return target.representation(using: .png, properties: [:])
     }
 
+    /// 設定の「保存する画像の最大サイズ」の単位。1 MB を 1,048,576 バイトとして扱う（既定値は 20 × 1024 × 1024）。
+    /// 一覧の「PNG · 19 KB」（`sizeText`）は Finder と同じ 10 進なので、同じ画像でも数字が少し違う。
+    static let bytesPerMegabyte = 1_048_576
+    /// 設定で選べる範囲（MB）。
+    static let megabyteRange = 1...200
+
+    /// バイトを MB にする。端数は四捨五入し、設定で選べる範囲に収める。
+    static func megabytes(fromBytes bytes: Int) -> Int {
+        let megabytes = Int((Double(bytes) / Double(bytesPerMegabyte)).rounded())
+        return min(max(megabytes, megabyteRange.lowerBound), megabyteRange.upperBound)
+    }
+
+    static func bytes(fromMegabytes megabytes: Int) -> Int {
+        megabytes * bytesPerMegabyte
+    }
+
     static func sizeText(bytes: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
     }
