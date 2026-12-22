@@ -74,39 +74,18 @@ struct HistorySettingsView: View {
     var body: some View {
         Form {
             Section("履歴") {
-                Stepper(value: $historyLimit, in: 10...2000, step: 10) {
-                    HStack {
-                        Text("保存件数の上限")
-                        Spacer()
-                        Text("\(historyLimit) 件").foregroundStyle(.secondary)
-                    }
-                }
-                Stepper(value: $imageLimit, in: 5...500, step: 5) {
-                    HStack {
-                        Text("画像の保存件数の上限")
-                        Spacer()
-                        Text("\(imageLimit) 件").foregroundStyle(.secondary)
-                    }
-                }
-                Stepper(value: $imageMaxBytes, in: 1_048_576...209_715_200, step: 1_048_576) {
-                    HStack {
-                        Text("保存する画像の最大サイズ")
-                        Spacer()
-                        Text(ImageProcessing.sizeText(bytes: imageMaxBytes)).foregroundStyle(.secondary)
-                    }
-                }
+                NumberSettingRow(label: "保存件数の上限", value: $historyLimit, range: 10...2000, step: 10, unit: "件")
+                NumberSettingRow(label: "画像の保存件数の上限", value: $imageLimit, range: 5...500, step: 5, unit: "件")
+                NumberSettingRow(
+                    label: "保存する画像の最大サイズ", value: imageMaxMegabytes,
+                    range: ImageProcessing.megabyteRange, step: 1, unit: "MB"
+                )
                 Text("ピン留めした項目は上限の対象外です。最大サイズを超える画像は保存しません。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Section("貼り付けの記録") {
-                Stepper(value: $retentionDays, in: 1...365, step: 1) {
-                    HStack {
-                        Text("保持期間")
-                        Spacer()
-                        Text("\(retentionDays) 日").foregroundStyle(.secondary)
-                    }
-                }
+                NumberSettingRow(label: "保持期間", value: $retentionDays, range: 1...365, step: 1, unit: "日")
                 HStack {
                     Text("記録件数")
                     Spacer()
@@ -144,6 +123,54 @@ struct HistorySettingsView: View {
 
     private func refreshPasteEventCount() {
         pasteEventCount = (try? pasteEvents.count()) ?? 0
+    }
+
+    /// 画像の最大サイズを MB で読み書きする。保存はバイトのまま（`HistoryStore.imageMaxBytesKey`）。
+    private var imageMaxMegabytes: Binding<Int> {
+        Binding(
+            get: { ImageProcessing.megabytes(fromBytes: imageMaxBytes) },
+            set: { imageMaxBytes = ImageProcessing.bytes(fromMegabytes: $0) }
+        )
+    }
+}
+
+/// 数値の設定の行。欄に打つか、ステッパーで変える。打った値は範囲に収めて保存する（#71）。
+private struct NumberSettingRow: View {
+    let label: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let step: Int
+    let unit: String
+
+    var body: some View {
+        LabeledContent(label) {
+            HStack(spacing: 6) {
+                TextField(label, value: clamped, format: .number.grouping(.never))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .frame(width: 60)
+                // 単位の幅をそろえて、行ごとに欄の位置がずれないようにする（「MB」が最も広い）
+                Text(unit)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, alignment: .leading)
+                Stepper(label, value: clamped, in: range, step: step)
+                    .labelsHidden()
+            }
+        }
+    }
+
+    private var clamped: Binding<Int> {
+        Binding(get: { value }, set: { value = SettingsNumber.clamp($0, to: range) })
+    }
+}
+
+/// 設定の数値の扱い。
+enum SettingsNumber {
+    /// 範囲の外の値を、近いほうの端に寄せる。
+    static func clamp(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
     }
 }
 
