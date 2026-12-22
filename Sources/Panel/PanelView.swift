@@ -335,7 +335,7 @@ enum PanelSections {
     ///
     /// 出すのは、検索欄が空で、ピン留めした行が先頭にまとまっていて、それ以外の行もあるときだけ
     /// （funpon の「一覧の行」。検索中は一致した順に並ぶので出さない。まとまりが 1 つなら出さない）。
-    /// 並び順によっては、ピン留めした行が先頭にまとまらない。そのときも出さない。
+    /// ピン留めした行は、どの並び順でも先頭にまとまる（#72）。まとまっていない並びを渡されたときは出さない。
     static func titles(isPinned: [Bool], query: String) -> [Int: String] {
         guard query.isEmpty else { return [:] }
         let pinnedCount = isPinned.prefix(while: { $0 }).count
