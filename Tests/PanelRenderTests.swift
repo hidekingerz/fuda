@@ -6,7 +6,7 @@ import XCTest
 
 /// パネルの一覧を、架空のデータで画像に描き出す。行の割り付けを目で確かめるのに使う。実際の履歴を写さずに済む。
 /// `TEST_RUNNER_FUDA_RENDER_DIR=/path/to/dir` を付けて実行したときだけ動く。
-/// スニペットは `list.png` と `json.png`、履歴は `history.png` と `history-missing.png`、
+/// スニペットは `list.png` と `json.png`、履歴は `history.png`、`history-missing.png`、`history-most-used.png`、
 /// スニペットの空の状態は `snippets-empty.png` と `snippets-no-matches.png` を書き出す。
 @MainActor
 final class PanelRenderTests: XCTestCase {
@@ -90,6 +90,11 @@ final class PanelRenderTests: XCTestCase {
         viewModel.confirmSelection()
         try await Task.sleep(for: .milliseconds(300))
         try write(host, to: dir, name: "history-missing")
+
+        // 並び順を変えても、ピン留めは先に並び、見出しが出る（#72）
+        viewModel.sortOrder = .mostUsed
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "history-most-used")
     }
 
     /// スニペットが 1 つもないときと、検索で見つからないときの空の状態。

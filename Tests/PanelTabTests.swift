@@ -280,6 +280,48 @@ final class PanelViewModelTabTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: PanelTab.snippets.sortDefaultsKey), "title")
     }
 
+    /// ピン留めは、どの並び順でも先に並ぶ（#72）。
+    func testPinnedStayFirstInEverySortOrder() throws {
+        let pinned = try XCTUnwrap(viewModel.results.first { $0.title == "signature in history" })
+        let used = try XCTUnwrap(viewModel.results.first { $0.title == "brew install xcodegen" })
+        viewModel.togglePinned(pinned)
+        viewModel.recordPaste(of: used, to: nil)
+        viewModel.recordPaste(of: used, to: nil)
+        viewModel.reload()
+
+        for order in PanelTab.history.sortOrders {
+            viewModel.sortOrder = order
+            XCTAssertEqual(
+                viewModel.results.map(\.title), ["signature in history", "brew install xcodegen"],
+                "並び順 \(order.rawValue) で、ピン留めが先に来ていない"
+            )
+        }
+    }
+
+    /// ピン留めの中と、それ以外の中で、それぞれ並び順を適用する。
+    func testSortAppliesWithinPinnedAndWithinOthers() throws {
+        let history = HistoryStore(context: container.mainContext)
+        try history.record("third")
+        try history.record("fourth")
+        viewModel.reload()
+        func entry(_ title: String) throws -> PanelEntry {
+            try XCTUnwrap(viewModel.results.first { $0.title == title })
+        }
+        viewModel.togglePinned(try entry("signature in history"))
+        viewModel.togglePinned(try entry("third"))
+        // ピン留め: third 1 回、signature 0 回。それ以外: fourth 3 回、brew 1 回
+        viewModel.recordPaste(of: try entry("third"), to: nil)
+        viewModel.recordPaste(of: try entry("brew install xcodegen"), to: nil)
+        for _ in 0..<3 { viewModel.recordPaste(of: try entry("fourth"), to: nil) }
+        viewModel.reload()
+
+        viewModel.sortOrder = .mostUsed
+        XCTAssertEqual(
+            viewModel.results.map(\.title),
+            ["third", "signature in history", "fourth", "brew install xcodegen"]
+        )
+    }
+
     func testSnippetFromHistoryPrefillsAndSwitchesTab() throws {
         let entry = try XCTUnwrap(viewModel.results.first { $0.title == "brew install xcodegen" })
         viewModel.beginSnippet(from: entry)

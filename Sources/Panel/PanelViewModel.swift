@@ -210,7 +210,12 @@ final class PanelViewModel: ObservableObject {
             results = []
             actionResults = filteredActions()
         } else {
-            let sorted = sortOrder.sort(entries(for: tab), stats: { usage[$0.id] ?? UsageStats() }, title: \.title)
+            // ピン留めは、どの並び順でも先に並べる。ピン留めの中と、それ以外の中で、それぞれ並び順を適用する（#72）。
+            // ピン留めは「すぐ出せる場所に置く」ための操作なので、並び順を変えても場所を変えない。スニペットにピン留めはない
+            let all = entries(for: tab)
+            let sorted = [all.filter(\.isPinned), all.filter { !$0.isPinned }].flatMap { group in
+                sortOrder.sort(group, stats: { usage[$0.id] ?? UsageStats() }, title: \.title)
+            }
             results = PanelSearch.rank(sorted, query: query, text: \.searchableText, keywords: \.keywords)
             actionResults = []
         }

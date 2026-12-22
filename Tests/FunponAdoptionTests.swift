@@ -81,7 +81,7 @@ final class FunponAdoptionTests: XCTestCase {
         XCTAssertEqual(PanelSections.titles(isPinned: [true, false], query: "a"), [:])
     }
 
-    /// 並び順によっては、ピン留めした行が先頭にまとまらない。そのときも出さない。
+    /// ピン留めした行が先頭にまとまっていない並びには出さない（いまは、どの並び順でも先頭にまとまる。#72）。
     func testSectionTitlesAreHiddenWhenPinnedRowsAreNotGrouped() {
         XCTAssertEqual(PanelSections.titles(isPinned: [false, true, false], query: ""), [:])
         XCTAssertEqual(PanelSections.titles(isPinned: [true, false, true], query: ""), [:])
