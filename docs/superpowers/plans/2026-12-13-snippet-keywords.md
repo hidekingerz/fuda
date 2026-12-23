@@ -1,5 +1,12 @@
 # スニペットのキーワードを複数にする Implementation Plan
 
+> **記録として残している計画です（2026-12-23 追記）。** 実装の前に書いたままで、実装で変えた点は本文に反映していません。いまの動きは、コードと設計書（`docs/superpowers/specs/2026-12-13-snippet-keywords-design.md`）を見てください。本文と違う点は次のとおりです。
+>
+> - フォームの欄の案内は「任意（カンマで区切ると複数）」。funpon の文言の決まりに合わせて、括弧の形にした。
+> - funpon は 0.3.9 ではなく 0.3.10 に上げた。その後も上げている（いまの版は `project.yml`）。
+> - 一覧の行のバッジは、3 つまでに加えて幅でも絞る。使ってよい幅は、タイトルが長い行ほど小さくする（`SnippetKeywords.budget(forTitle:)`、#70）。
+> - Review Focus 1（整える前の値を開いても「変更あり」にしない）は、手動確認に加えてテストにした（`SnippetFormInputTests.testOldUnnormalizedKeywordIsNotTreatedAsChange`、#67）。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** スニペットのキーワード欄にカンマ区切りで入れたものを別々のキーワードとして扱い、どれか 1 つと検索語が一致したら先頭に上げる。
