@@ -6,7 +6,7 @@ import XCTest
 
 /// パネルの一覧を、架空のデータで画像に描き出す。行の割り付けを目で確かめるのに使う。実際の履歴を写さずに済む。
 /// `TEST_RUNNER_FUDA_RENDER_DIR=/path/to/dir` を付けて実行したときだけ動く。
-/// スニペットは `list.png` と `json.png`、履歴は `history.png`、`history-missing.png`、`history-most-used.png`、
+/// スニペットは `list.png`、`json.png`、`preview-many-keywords.png`、履歴は `history.png`、`history-missing.png`、`history-most-used.png`、
 /// スニペットの空の状態は `snippets-empty.png` と `snippets-no-matches.png` を書き出す。
 @MainActor
 final class PanelRenderTests: XCTestCase {
@@ -20,6 +20,7 @@ final class PanelRenderTests: XCTestCase {
             ("キーワード 5 つ", "alpha, beta, gamma, delta, json"),
             ("とても長いタイトルのスニペットでキーワードが三つあるもの", "gist, json, markdown"),
             ("とても長いタイトルのスニペットで行の幅をこえるもの", "sig"),
+            ("キーワードの多いスニペット", "gist, json, markdown, yaml, signature, メール, テンプレート, git log, 議事録"),
             ("gist を更新", "gist , json"),
         ]
         for (title, keyword) in rows {
@@ -43,6 +44,16 @@ final class PanelRenderTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(300))
             try write(host, to: dir, name: name)
         }
+
+        // キーワードが多く、使った回数も出るとき、プレビューの「更新 …」と「N 回使用」が押し出されないことを見る（#67）
+        viewModel.query = ""
+        try await Task.sleep(for: .milliseconds(300))
+        let many = try XCTUnwrap(viewModel.results.first { $0.title == "キーワードの多いスニペット" })
+        for _ in 0..<12 { viewModel.recordPaste(of: many, to: "com.example.app") }
+        viewModel.reload()
+        viewModel.selectedIndex = try XCTUnwrap(viewModel.results.firstIndex { $0.title == "キーワードの多いスニペット" })
+        try await Task.sleep(for: .milliseconds(300))
+        try write(host, to: dir, name: "preview-many-keywords")
     }
 
     /// 履歴の行。ピン留め、画像、ファイル、見つからないファイル、貼り付け回数のある行を並べる。

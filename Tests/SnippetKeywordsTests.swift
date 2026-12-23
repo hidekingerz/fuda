@@ -39,6 +39,16 @@ final class SnippetKeywordsTests: XCTestCase {
         XCTAssertEqual(SnippetKeywords.normalized("sig"), "sig")
     }
 
+    /// 整えた形を、もう一度整えても変わらない。
+    /// フォームは整えた形を欄に出し、変更の判定にも同じ形を使う。2 回目で形が変わると、開いて保存し直すたびに値が変わる（#67）。
+    func testNormalizedIsIdempotent() {
+        XCTAssertEqual(SnippetKeywords.normalized("sig,署名"), "sig, 署名")
+        for raw in ["sig,署名", "gist , json", "  gist ,  json ", "gist，json、署名", "gist,,json,", "gist, Gist, json, GIST", "git log, json", "sig"] {
+            let once = SnippetKeywords.normalized(raw)
+            XCTAssertEqual(SnippetKeywords.normalized(once), once, "「\(raw)」を 2 回整えると形が変わる")
+        }
+    }
+
     func testMatchedIgnoresCaseAndSurroundingWhitespace() {
         XCTAssertEqual(SnippetKeywords.matched(["gist", "json"], query: " JSON "), "json")
         XCTAssertNil(SnippetKeywords.matched(["gist", "json"], query: "js"))
@@ -64,6 +74,31 @@ final class SnippetKeywordsTests: XCTestCase {
         XCTAssertEqual(
             SnippetKeywords.badges(["a", "b", "c", "d", "e"], query: ""),
             .init(shown: ["a", "b", "c"], hiddenCount: 2, matched: nil)
+        )
+    }
+
+    /// ちょうど 3 つなら全部出して、「+N」は出さない。4 つなら 3 つ出して「+1」。
+    func testBadgesAtTheLimitBoundary() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["a", "b", "c"], query: ""),
+            .init(shown: ["a", "b", "c"], hiddenCount: 0, matched: nil)
+        )
+        XCTAssertEqual(
+            SnippetKeywords.badges(["a", "b", "c", "d"], query: ""),
+            .init(shown: ["a", "b", "c"], hiddenCount: 1, matched: nil)
+        )
+    }
+
+    /// 一致したキーワードが、はじめから出す分の中にあれば、並びを変えずにそのまま出す。
+    func testMatchedKeywordAlreadyShownIsNotMoved() {
+        XCTAssertEqual(
+            SnippetKeywords.badges(["a", "b", "c", "d", "e"], query: "B"),
+            .init(shown: ["a", "b", "c"], hiddenCount: 2, matched: "b")
+        )
+        // 出す分の最後にあるとき
+        XCTAssertEqual(
+            SnippetKeywords.badges(["a", "b", "c", "d"], query: "c"),
+            .init(shown: ["a", "b", "c"], hiddenCount: 1, matched: "c")
         )
     }
 
