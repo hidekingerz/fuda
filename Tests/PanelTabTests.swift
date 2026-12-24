@@ -322,6 +322,22 @@ final class PanelViewModelTabTests: XCTestCase {
         )
     }
 
+    /// 検索語がキーワードの 1 つと一致するスニペットは、タイトルや内容に検索語を含むだけのものより先に来る。
+    /// キーワードはカンマで分けてから比べる（保存した文字列 `gist, json` のままでは `json` と一致しない）。
+    func testKeywordMatchComesFirstInSearch() throws {
+        let snippets = SnippetStore(context: container.mainContext)
+        _ = try snippets.create(title: "設定ファイル", content: "{}", keyword: "gist , json")
+        // 検索語をタイトルと内容に含むが、キーワードにはない。名前順では、こちらが先に来る
+        _ = try snippets.create(title: "json の整形", content: "jq . data.json", keyword: nil)
+        viewModel.reload()
+        viewModel.tab = .snippets
+        viewModel.sortOrder = .title
+        XCTAssertEqual(viewModel.results.map(\.title), ["json の整形", "メールの署名", "設定ファイル"])
+
+        viewModel.query = "json"
+        XCTAssertEqual(viewModel.results.map(\.title), ["設定ファイル", "json の整形"])
+    }
+
     func testSnippetFromHistoryPrefillsAndSwitchesTab() throws {
         let entry = try XCTUnwrap(viewModel.results.first { $0.title == "brew install xcodegen" })
         viewModel.beginSnippet(from: entry)
