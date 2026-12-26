@@ -29,15 +29,17 @@ open fuda.xcodeproj          # Xcode で開いて ⌘R
 コマンドラインの場合:
 
 ```sh
-xcodebuild build -project fuda.xcodeproj -scheme fuda -configuration Debug -derivedDataPath build/DerivedData
-open build/DerivedData/Build/Products/Debug/fuda.app
+xcodebuild build -project fuda.xcodeproj -scheme fuda -configuration Debug -derivedDataPath build.noindex/DerivedData
+open build.noindex/DerivedData/Build/Products/Debug/fuda.app
 ```
 
 テスト:
 
 ```sh
-xcodebuild test -project fuda.xcodeproj -scheme fuda -destination 'platform=macOS' -derivedDataPath build/DerivedData
+xcodebuild test -project fuda.xcodeproj -scheme fuda -destination 'platform=macOS' -derivedDataPath build.noindex/DerivedData
 ```
+
+出力先のフォルダ名を `.noindex` で終わらせているのは、ビルドした `fuda.app` を Spotlight の検索に出さないためです。`.noindex` で終わるフォルダの中は、Spotlight の索引に入りません。
 
 ## 使い方
 
@@ -134,10 +136,10 @@ README の画像はデモ用ストアで撮っています。実際の履歴を�
 
 ```sh
 TEST_RUNNER_FUDA_DEMO_STORE=/path/to/demo.store xcodebuild test -project fuda.xcodeproj -scheme fuda \
-  -destination 'platform=macOS' -derivedDataPath build/DerivedData -only-testing:fudaTests/DemoStoreTests
-FUDA_STORE_PATH=/path/to/demo.store build/DerivedData/Build/Products/Debug/fuda.app/Contents/MacOS/fuda -panelTextSize large &
-open -a build/DerivedData/Build/Products/Debug/fuda.app "fuda://panel?mode=history"
-open -a build/DerivedData/Build/Products/Debug/fuda.app "fuda://panel?mode=snippets&q=sig"
+  -destination 'platform=macOS' -derivedDataPath build.noindex/DerivedData -only-testing:fudaTests/DemoStoreTests
+FUDA_STORE_PATH=/path/to/demo.store build.noindex/DerivedData/Build/Products/Debug/fuda.app/Contents/MacOS/fuda -panelTextSize large &
+open -a build.noindex/DerivedData/Build/Products/Debug/fuda.app "fuda://panel?mode=history"
+open -a build.noindex/DerivedData/Build/Products/Debug/fuda.app "fuda://panel?mode=snippets&q=sig"
 ```
 
 `/Applications` に fuda を入れている場合、`open -a` を付けないとそちらが URL を受け取り、実際の履歴が表示されます。
