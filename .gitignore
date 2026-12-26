@@ -64,5 +64,8 @@ fastlane/test_output
 # XcodeGen が生成するもの（project.yml が正）
 *.xcodeproj
 Sources/Info.plist
+# ビルドの出力先。Spotlight の索引に入れないよう、.noindex で終わる名前にしている
+build.noindex/
+# 以前の出力先
 build/
 Sources/fuda.entitlements
